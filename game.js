@@ -7,6 +7,7 @@
   const bestElement = document.getElementById("best");
   const livesElement = document.getElementById("lives");
   const sortCountElement = document.getElementById("sort-count");
+  const levelNumberElement = document.getElementById("level-number");
   const pauseButton = document.getElementById("pause-button");
   const leftButton = document.getElementById("left-button");
   const rightButton = document.getElementById("right-button");
@@ -133,6 +134,7 @@
     scoreElement.textContent = formatScore(currentScore());
     bestElement.textContent = formatScore(best);
     livesElement.textContent = `${"◆ ".repeat(lives).trim()}${lives ? "" : "—"}`;
+    levelNumberElement.textContent = String(currentLevel());
     sortCountElement.textContent = formatScore(sortedPositive + sortedNegative);
     document.getElementById("bridge-count").textContent = formatScore(bridges.length);
   }
@@ -161,14 +163,16 @@
   function spawnObject() {
     const level = Math.min(elapsed / 24, 1.6);
     const roll = Math.random();
-    const type = roll < 0.28 ? "ore" : roll < 0.48 ? "jade" : "shard";
+    const type = currentLevel() === 1
+      ? roll < 0.6 ? "ore" : "jade"
+      : roll < 0.28 ? "ore" : roll < 0.48 ? "jade" : "shard";
     const isCollectible = type !== "shard";
     const direction = Math.random() < 0.5 ? -1 : 1;
     objects.push({
       type,
       angle: Math.random() * TAU,
       radius: orbitRadius * (0.08 + Math.random() * 0.12),
-      speed: orbitRadius * (isCollectible ? 0.31 : 0.25 + level * 0.035),
+      speed: orbitRadius * (isCollectible ? (currentLevel() === 1 ? 0.24 : 0.31) : 0.25 + level * 0.035),
       spin: direction * (0.18 + Math.random() * 0.6 + level * 0.12),
       size: type === "ore" ? 13 : type === "jade" ? 8 : 10 + Math.random() * 4,
       rotation: Math.random() * TAU,
@@ -196,7 +200,7 @@
     spawnTimer -= dt;
     if (spawnTimer <= 0) {
       spawnObject();
-      const interval = Math.max(0.34, 0.92 - elapsed * 0.006);
+      const interval = currentLevel() === 1 ? 1.15 : Math.max(0.34, 0.92 - elapsed * 0.006);
       spawnTimer = interval * (0.72 + Math.random() * 0.55) * (currentLevel() === 2 ? 0.72 : 1);
     }
 
@@ -990,7 +994,7 @@
     ctx.fillStyle = "#78e9a1";
     ctx.font = "500 8px 'DM Mono', monospace";
     ctx.textAlign = "center";
-    ctx.fillText(state === "ready" ? "A JADE CENTRIFUGE ARCADE" : state === "paused" ? "TAKE A BREATH" : state === "gameover" ? "THE SPIN HAS SETTLED" : "THE RING IS WAITING", centerX, y + 34);
+    ctx.fillText(state === "ready" ? "LEVEL 1 · INTRODUCTION" : state === "paused" ? "TAKE A BREATH" : state === "gameover" ? "THE SPIN HAS SETTLED" : "THE RING IS WAITING", centerX, y + 34);
 
     ctx.fillStyle = "#ecf8ef";
     ctx.font = `700 ${Math.min(25, width * 0.055)}px Manrope, sans-serif`;
@@ -1039,7 +1043,7 @@
     ctx.restore();
 
     if (state === "ready") {
-      drawOverlay("Sort mixed ore.", ["Catch ore to split it into + and − blocks.", "Complete a bridge for +500 points.", "Steer with ← → or A / D; dodge shards."], "CLICK OR PRESS SPACE", time);
+      drawOverlay("First orbit.", ["Guide your pilot around the two-node centrifuge.", "Catch ore to send + / − blocks to matching rings.", "Level 1 is shard-free. Steer with ← → or A / D."], "CLICK OR PRESS SPACE", time);
     } else if (state === "paused") {
       drawOverlay("Paused.", ["Your orbit is on hold."], "PRESS P TO RESUME", time);
     } else if (state === "gameover") {
