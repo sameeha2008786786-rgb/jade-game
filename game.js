@@ -35,6 +35,12 @@
   let lives = 3;
   let angle = -Math.PI / 2;
   let playerTurn = 0;
+  let drumRotationA = 0;
+  let drumRotationB = 0;
+  let draggingDrum = null;
+  let dragPointerId = null;
+  let dragPointerAngle = 0;
+  let suppressCanvasClick = false;
   let interactionPulse = 0;
   let spawnTimer = 0;
   let invulnerable = 0;
@@ -86,6 +92,8 @@
     elapsed = 0;
     angle = -Math.PI / 2;
     playerTurn = 0;
+    drumRotationA = 0;
+    drumRotationB = 0;
     interactionPulse = 0;
     spawnTimer = 0.5;
     invulnerable = 0;
@@ -160,6 +168,7 @@
     invulnerable = Math.max(0, invulnerable - dt);
     shake = Math.max(0, shake - dt * 18);
     interactionPulse = Math.max(0, interactionPulse - dt * 2.8);
+    updateDrumRotations(dt);
 
     const keyboardDirection = (keys.has("ArrowRight") || keys.has("d") || keys.has("D") ? 1 : 0)
       - (keys.has("ArrowLeft") || keys.has("a") || keys.has("A") ? 1 : 0);
@@ -221,6 +230,13 @@
       updateHud();
       hudTimer = 0;
     }
+  }
+
+  function updateDrumRotations(dt) {
+    const spinDirection = (keys.has("e") || keys.has("E") ? 1 : 0)
+      - (keys.has("q") || keys.has("Q") ? 1 : 0);
+    drumRotationA += (0.9 + spinDirection * 2.8) * dt;
+    drumRotationB += (-0.72 - spinDirection * 2.8) * dt;
   }
 
   function playTone(frequency, duration, type, volume) {
@@ -395,8 +411,8 @@
     ctx.stroke();
     ctx.restore();
 
-    drawDensityDrum(centerX - nodeOffset, centerY, drumRadius + pulse * 0.2, time * 0.9, "NODE A", "1.08");
-    drawDensityDrum(centerX + nodeOffset, centerY, drumRadius - pulse * 0.2, -time * 0.72, "NODE B", "0.92");
+    drawDensityDrum(centerX - nodeOffset, centerY, drumRadius + pulse * 0.2, drumRotationA, "NODE A", "1.08");
+    drawDensityDrum(centerX + nodeOffset, centerY, drumRadius - pulse * 0.2, drumRotationB, "NODE B", "0.92");
 
     ctx.fillStyle = "#baf5c9";
     ctx.shadowColor = "#81edaa";
@@ -765,9 +781,76 @@
     const dt = lastTime ? Math.min((timestamp - lastTime) / 1000, 0.04) : 0;
     lastTime = timestamp;
     if (state === "playing") update(dt);
+    else if (state !== "paused") updateDrumRotations(dt);
     render(time);
     requestAnimationFrame(frame);
   }
+
+  function canvasPoint(event) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: (event.clientX - rect.left) * width / rect.width,
+      y: (event.clientY - rect.top) * height / rect.height,
+    };
+  }
+
+  function drumAtPoint(x, y) {
+    const coreRadius = Math.max(28, orbitRadius * 0.43);
+    const drumRadius = coreRadius * 0.39;
+    const nodeOffset = coreRadius * 0.53;
+    if (Math.hypot(x - (centerX - nodeOffset), y - centerY) <= drumRadius * 1.12) return "a";
+    if (Math.hypot(x - (centerX + nodeOffset), y - centerY) <= drumRadius * 1.12) return "b";
+    return null;
+  }
+
+  function normalizeAngle(value) {
+    while (value > Math.PI) value -= TAU;
+    while (value < -Math.PI) value += TAU;
+    return value;
+  }
+
+  function endDrumDrag(event) {
+    if (event.pointerId !== dragPointerId) return;
+    draggingDrum = null;
+    dragPointerId = null;
+    canvas.classList.remove("is-dragging");
+    setTimeout(() => {
+      suppressCanvasClick = false;
+    }, 0);
+  }
+
+  canvas.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    const point = canvasPoint(event);
+    const drum = drumAtPoint(point.x, point.y);
+    if (!drum) return;
+
+    event.preventDefault();
+    draggingDrum = drum;
+    dragPointerId = event.pointerId;
+    suppressCanvasClick = true;
+    const drumX = centerX + (drum === "a" ? -1 : 1) * Math.max(28, orbitRadius * 0.43) * 0.53;
+    dragPointerAngle = Math.atan2(point.y - centerY, point.x - drumX);
+    canvas.setPointerCapture(event.pointerId);
+    canvas.classList.add("is-dragging");
+    if (state === "ready" || state === "gameover") startGame();
+  });
+  canvas.addEventListener("pointermove", (event) => {
+    if (!draggingDrum || event.pointerId !== dragPointerId) return;
+    const point = canvasPoint(event);
+    const drumX = centerX + (draggingDrum === "a" ? -1 : 1) * Math.max(28, orbitRadius * 0.43) * 0.53;
+    const nextAngle = Math.atan2(point.y - centerY, point.x - drumX);
+    const rotationDelta = normalizeAngle(nextAngle - dragPointerAngle);
+    if (draggingDrum === "a") drumRotationA += rotationDelta;
+    else drumRotationB += rotationDelta;
+    dragPointerAngle = nextAngle;
+  });
+  canvas.addEventListener("pointerup", endDrumDrag);
+  canvas.addEventListener("pointercancel", (event) => {
+    endDrumDrag(event);
+    suppressCanvasClick = false;
+  });
+  canvas.addEventListener("lostpointercapture", endDrumDrag);
 
   function setDirection(button, direction, pressed) {
     if (pressed) {
@@ -797,7 +880,13 @@
     else if (state === "paused") togglePause();
   }
 
-  canvas.addEventListener("click", activate);
+  canvas.addEventListener("click", () => {
+    if (suppressCanvasClick) {
+      suppressCanvasClick = false;
+      return;
+    }
+    activate();
+  });
   leftButton.addEventListener("click", () => {
     if (state === "ready" || state === "gameover") startGame();
   });
@@ -809,7 +898,7 @@
 
   pauseButton.addEventListener("click", togglePause);
   window.addEventListener("keydown", (event) => {
-    if (["ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
+    if (["ArrowLeft", "ArrowRight", " ", "q", "Q", "e", "E"].includes(event.key)) event.preventDefault();
     if (event.key === " " && !event.repeat) {
       activate();
       return;
@@ -824,6 +913,13 @@
   window.addEventListener("blur", () => {
     keys.clear();
     pointerDirections.clear();
+    if (dragPointerId !== null && canvas.hasPointerCapture(dragPointerId)) {
+      canvas.releasePointerCapture(dragPointerId);
+    }
+    draggingDrum = null;
+    dragPointerId = null;
+    suppressCanvasClick = false;
+    canvas.classList.remove("is-dragging");
     leftButton.classList.remove("active");
     rightButton.classList.remove("active");
     if (state === "playing") togglePause();
