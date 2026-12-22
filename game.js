@@ -139,15 +139,17 @@
 
   function spawnObject() {
     const level = Math.min(elapsed / 24, 1.6);
-    const isJade = Math.random() < 0.34;
+    const roll = Math.random();
+    const type = roll < 0.12 ? "ore" : roll < 0.46 ? "jade" : "shard";
+    const isCollectible = type !== "shard";
     const direction = Math.random() < 0.5 ? -1 : 1;
     objects.push({
-      type: isJade ? "jade" : "shard",
+      type,
       angle: Math.random() * TAU,
       radius: orbitRadius * (0.08 + Math.random() * 0.12),
-      speed: orbitRadius * (isJade ? 0.31 : 0.25 + level * 0.035),
+      speed: orbitRadius * (isCollectible ? 0.31 : 0.25 + level * 0.035),
       spin: direction * (0.18 + Math.random() * 0.6 + level * 0.12),
-      size: isJade ? 8 : 10 + Math.random() * 4,
+      size: type === "ore" ? 13 : type === "jade" ? 8 : 10 + Math.random() * 4,
       rotation: Math.random() * TAU,
       wobble: Math.random() * TAU,
     });
@@ -181,7 +183,7 @@
       const item = objects[i];
       item.radius += item.speed * speedMultiplier * dt;
       item.angle += item.spin * dt;
-      item.rotation += dt * (item.type === "jade" ? 1.6 : 1);
+      item.rotation += dt * (item.type === "jade" ? 1.6 : item.type === "ore" ? 0.7 : 1);
       item.wobble += dt * 2;
 
       const distanceFromOrbit = Math.abs(item.radius - orbitRadius);
@@ -190,10 +192,10 @@
         const y = centerY + Math.sin(item.angle) * item.radius;
         if (Math.hypot(x - playerX, y - playerY) < item.size + 11) {
           objects.splice(i, 1);
-          if (item.type === "jade") {
+          if (item.type === "jade" || item.type === "ore") {
             interactionPulse = 1;
-            addScore(100);
-            playTone(740, 0.12, "sine", 0.045);
+            addScore(item.type === "ore" ? 250 : 100);
+            playTone(item.type === "ore" ? 920 : 740, 0.12, "sine", 0.045);
           } else if (invulnerable <= 0) {
             interactionPulse = 1;
             lives -= 1;
@@ -537,6 +539,39 @@
       ctx.closePath();
       ctx.fillStyle = "#c8ffd2";
       ctx.fill();
+    } else if (item.type === "ore") {
+      ctx.shadowColor = "#7de8c2";
+      ctx.shadowBlur = 13 + Math.sin(time * 4 + item.wobble) * 2;
+      ctx.beginPath();
+      ctx.moveTo(-item.size * 0.72, -item.size * 0.48);
+      ctx.lineTo(-item.size * 0.3, -item.size);
+      ctx.lineTo(item.size * 0.57, -item.size * 0.83);
+      ctx.lineTo(item.size * 0.82, -item.size * 0.18);
+      ctx.lineTo(item.size * 0.68, item.size * 0.72);
+      ctx.lineTo(-item.size * 0.18, item.size);
+      ctx.lineTo(-item.size * 0.82, item.size * 0.42);
+      ctx.closePath();
+      ctx.fillStyle = "#d3f5d6";
+      ctx.fill();
+      ctx.clip();
+
+      ctx.fillStyle = "#3fbf89";
+      ctx.fillRect(-item.size, -item.size, item.size, item.size * 2);
+      ctx.fillStyle = "#7772c7";
+      ctx.fillRect(0, -item.size, item.size, item.size * 2);
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "rgba(228, 255, 231, 0.78)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, -item.size);
+      ctx.lineTo(0, item.size);
+      ctx.stroke();
+      ctx.fillStyle = "#f3fff2";
+      ctx.font = `700 ${item.size * 0.82}px 'DM Mono', monospace`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("+", -item.size * 0.43, 0);
+      ctx.fillText("-", item.size * 0.43, 0);
     } else {
       ctx.shadowColor = "rgba(255, 111, 99, 0.65)";
       ctx.shadowBlur = 11;
@@ -717,7 +752,7 @@
     ctx.restore();
 
     if (state === "ready") {
-      drawOverlay("Find your orbit.", ["Collect jade. Dodge the red shards.", "Hold ← → or A / D to steer."], "CLICK OR PRESS SPACE", time);
+      drawOverlay("Find your orbit.", ["Collect jade and mixed ore.", "Ore carries + and - polarity.", "Dodge shards. Steer with ← → or A / D."], "CLICK OR PRESS SPACE", time);
     } else if (state === "paused") {
       drawOverlay("Paused.", ["Your orbit is on hold."], "PRESS P TO RESUME", time);
     } else if (state === "gameover") {
