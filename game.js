@@ -251,7 +251,7 @@
   function beginSeparation(x, y) {
     const pair = {
       angle: bridgeSequence * (Math.PI * (3 - Math.sqrt(5))),
-      arrived: 0,
+      arrivedPolarities: [],
     };
     bridgeSequence++;
     const destinations = [
@@ -279,8 +279,9 @@
       separations.splice(i, 1);
       if (piece.polarity === "+") sortedPositive++;
       else sortedNegative++;
-      piece.pair.arrived++;
-      const bridgeLocked = piece.pair.arrived === 2;
+      piece.pair.arrivedPolarities.push(piece.polarity);
+      const bridgeLocked = piece.pair.arrivedPolarities.includes("+")
+        && piece.pair.arrivedPolarities.includes("−");
       if (bridgeLocked) {
         bridges.push({ angle: piece.pair.angle });
         playTone(1040, 0.16, "triangle", 0.045);
