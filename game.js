@@ -235,11 +235,48 @@
 
   function drawBackground(time) {
     const gradient = ctx.createRadialGradient(centerX, centerY, 8, centerX, centerY, Math.max(width, height) * 0.72);
-    gradient.addColorStop(0, "#10271b");
-    gradient.addColorStop(0.48, "#091811");
-    gradient.addColorStop(1, "#06100c");
+    gradient.addColorStop(0, "#183a2b");
+    gradient.addColorStop(0.48, "#0b2018");
+    gradient.addColorStop(1, "#07120f");
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, width, height);
+
+    const scale = Math.min(width, height) / 300;
+    const haze = ctx.createRadialGradient(width * 0.78, height * 0.25, 1, width * 0.78, height * 0.25, height * 0.42);
+    haze.addColorStop(0, "rgba(133, 219, 154, 0.13)");
+    haze.addColorStop(1, "rgba(133, 219, 154, 0)");
+    ctx.fillStyle = haze;
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.fillStyle = "rgba(5, 17, 13, 0.42)";
+    ctx.beginPath();
+    ctx.moveTo(0, height * 0.68);
+    ctx.lineTo(width * 0.12, height * 0.48);
+    ctx.lineTo(width * 0.23, height * 0.65);
+    ctx.lineTo(width * 0.36, height * 0.43);
+    ctx.lineTo(width * 0.51, height * 0.66);
+    ctx.lineTo(width * 0.67, height * 0.46);
+    ctx.lineTo(width * 0.83, height * 0.65);
+    ctx.lineTo(width, height * 0.49);
+    ctx.lineTo(width, height);
+    ctx.lineTo(0, height);
+    ctx.closePath();
+    ctx.fill();
+
+    drawStoneColumn(width * 0.055, height * 0.8, scale);
+    drawStoneColumn(width * 0.945, height * 0.83, scale * 0.86);
+    drawJadePlatform(width * 0.06, height * 0.28, width * 0.2, scale);
+    drawJadePlatform(width * 0.76, height * 0.72, width * 0.19, scale * 0.9);
+    drawJadePlatform(width * 0.36, height * 0.91, width * 0.27, scale * 0.8);
+
+    ctx.strokeStyle = "rgba(122, 198, 139, 0.22)";
+    ctx.lineWidth = Math.max(1, scale * 1.4);
+    ctx.beginPath();
+    ctx.moveTo(width * 0.09, height * 0.28);
+    ctx.bezierCurveTo(width * 0.11, height * 0.38, width * 0.06, height * 0.43, width * 0.1, height * 0.52);
+    ctx.moveTo(width * 0.91, height * 0.29);
+    ctx.bezierCurveTo(width * 0.88, height * 0.39, width * 0.94, height * 0.43, width * 0.9, height * 0.54);
+    ctx.stroke();
 
     for (const star of stars) {
       const alpha = 0.18 + (Math.sin(time * star.speed + star.phase) + 1) * 0.2;
@@ -250,6 +287,76 @@
       ctx.fill();
     }
     ctx.globalAlpha = 1;
+  }
+
+  function drawStoneColumn(x, baseY, scale) {
+    const blockWidth = 31 * scale;
+    const blockHeight = 17 * scale;
+    const left = x - blockWidth / 2;
+    const stone = ctx.createLinearGradient(left, 0, left + blockWidth, 0);
+    stone.addColorStop(0, "#263c32");
+    stone.addColorStop(0.5, "#3b5144");
+    stone.addColorStop(1, "#1c3027");
+
+    ctx.fillStyle = stone;
+    for (let row = 0; row < 5; row++) {
+      const offset = row % 2 ? blockWidth * 0.12 : 0;
+      const y = baseY - (row + 1) * blockHeight;
+      ctx.fillRect(left + offset, y, blockWidth - offset * 2, blockHeight - scale);
+      ctx.strokeStyle = "rgba(7, 18, 13, 0.4)";
+      ctx.lineWidth = Math.max(1, scale);
+      ctx.strokeRect(left + offset, y, blockWidth - offset * 2, blockHeight - scale);
+      ctx.fillStyle = "rgba(187, 211, 183, 0.12)";
+      ctx.fillRect(left + offset + 3 * scale, y + 3 * scale, blockWidth * 0.22, Math.max(1, scale));
+      ctx.fillStyle = stone;
+    }
+
+    ctx.fillStyle = "#526759";
+    ctx.fillRect(left - 4 * scale, baseY - blockHeight * 5 - 4 * scale, blockWidth + 8 * scale, 5 * scale);
+    ctx.fillStyle = "rgba(183, 220, 179, 0.18)";
+    ctx.fillRect(left - 4 * scale, baseY - blockHeight * 5 - 4 * scale, blockWidth + 8 * scale, scale);
+    ctx.fillStyle = "#273b31";
+    ctx.fillRect(left - 5 * scale, baseY - 3 * scale, blockWidth + 10 * scale, 4 * scale);
+  }
+
+  function drawJadePlatform(x, y, platformWidth, scale) {
+    const depth = 8 * scale;
+    const height = 7 * scale;
+    ctx.fillStyle = "#263a30";
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + platformWidth, y);
+    ctx.lineTo(x + platformWidth - depth * 0.65, y + depth);
+    ctx.lineTo(x + depth * 0.65, y + depth);
+    ctx.closePath();
+    ctx.fill();
+
+    const jade = ctx.createLinearGradient(x, y, x + platformWidth, y + height);
+    jade.addColorStop(0, "#65bd82");
+    jade.addColorStop(0.48, "#2c885b");
+    jade.addColorStop(1, "#176143");
+    ctx.fillStyle = jade;
+    ctx.beginPath();
+    ctx.moveTo(x + depth * 0.45, y - height);
+    ctx.lineTo(x + platformWidth - depth * 0.45, y - height);
+    ctx.lineTo(x + platformWidth, y);
+    ctx.lineTo(x, y);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = "rgba(175, 255, 190, 0.62)";
+    ctx.lineWidth = Math.max(1, scale);
+    ctx.beginPath();
+    ctx.moveTo(x + depth * 0.5, y - height);
+    ctx.lineTo(x + platformWidth - depth * 0.5, y - height);
+    ctx.lineTo(x + platformWidth, y);
+    ctx.stroke();
+
+    ctx.fillStyle = "rgba(182, 235, 182, 0.22)";
+    for (let i = 1; i < 4; i++) {
+      const markX = x + platformWidth * i / 4;
+      ctx.fillRect(markX, y + depth * 0.25, Math.max(1, scale), depth * 0.45);
+    }
   }
 
   function drawCore(time) {
@@ -418,7 +525,7 @@
   }
 
   function drawOverlay(title, lines, buttonLabel, time) {
-    ctx.fillStyle = "rgba(3, 10, 7, 0.63)";
+    ctx.fillStyle = "rgba(3, 10, 7, 0.52)";
     ctx.fillRect(0, 0, width, height);
     const panelWidth = Math.min(350, width - 36);
     const panelHeight = lines.length > 1 ? 190 : 170;
