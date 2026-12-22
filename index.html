@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#07130f" />
+    <meta
+      name="description"
+      content="Dodge the shards, collect jade, and ride the spin in Jade Centrifuge."
+    />
+    <title>Jade Centrifuge</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="game.js" defer></script>
+  </head>
+  <body>
+    <main class="game-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Jade Centrifuge home">
+          <span class="brand-mark" aria-hidden="true">✳</span>
+          <span>JADE<span class="brand-light"> / </span>CENTRIFUGE</span>
+        </a>
+        <div class="topbar-note"><span class="live-dot"></span> ORBITAL ARCADE</div>
+      </header>
+
+      <section class="intro" aria-labelledby="game-title">
+        <div>
+          <p class="eyebrow">KEEP YOUR COMPOSURE</p>
+          <h1 id="game-title">The eye of the <span>storm.</span></h1>
+          <p class="subtitle">Ride the ring. Slip the shards. Take the jade.</p>
+        </div>
+        <div class="score-card" aria-live="polite">
+          <div class="score-item">
+            <span class="score-label">SCORE</span>
+            <span class="score-value" id="score">00000</span>
+          </div>
+          <span class="score-divider" aria-hidden="true"></span>
+          <div class="score-item">
+            <span class="score-label">BEST</span>
+            <span class="score-value best-value" id="best">00000</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="game-frame" aria-label="Jade Centrifuge game">
+        <div class="canvas-wrap">
+          <canvas
+            id="game"
+            aria-label="Game arena. Move around the ring, collect green crystals, and avoid red shards."
+          >
+            Your browser does not support HTML canvas.
+          </canvas>
+          <div class="arena-hud" aria-hidden="true">
+            <span id="lives" class="lives">◆ ◆ ◆</span>
+            <button id="pause-button" class="pause-button" type="button" aria-label="Pause game" title="Pause (P)">Ⅱ</button>
+          </div>
+        </div>
+        <div class="controls">
+          <button class="move-button" id="left-button" type="button" aria-label="Move counterclockwise">
+            <span aria-hidden="true">↶</span><small>LEFT</small>
+          </button>
+          <p class="control-hint"><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> to move <span>·</span> <kbd>P</kbd> to pause</p>
+          <button class="move-button" id="right-button" type="button" aria-label="Move clockwise">
+            <span aria-hidden="true">↷</span><small>RIGHT</small>
+          </button>
+        </div>
+      </section>
+      <footer class="footer"><span>COLLECT THE GLOW. AVOID THE BITE.</span><span>BUILT FOR THE SPIN <b>✳</b></span></footer>
+    </main>
+  </body>
+</html>

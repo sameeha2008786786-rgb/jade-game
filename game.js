@@ -1,0 +1,562 @@
+(() => {
+  "use strict";
+
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d");
+  const scoreElement = document.getElementById("score");
+  const bestElement = document.getElementById("best");
+  const livesElement = document.getElementById("lives");
+  const pauseButton = document.getElementById("pause-button");
+  const leftButton = document.getElementById("left-button");
+  const rightButton = document.getElementById("right-button");
+
+  const TAU = Math.PI * 2;
+  const keys = new Set();
+  const pointerDirections = new Set();
+  const stars = Array.from({ length: 95 }, () => ({
+    x: Math.random(),
+    y: Math.random(),
+    radius: Math.random() * 1.3 + 0.25,
+    phase: Math.random() * TAU,
+    speed: Math.random() * 1.8 + 0.3,
+  }));
+
+  let width = 0;
+  let height = 0;
+  let centerX = 0;
+  let centerY = 0;
+  let orbitRadius = 0;
+  let dpr = 1;
+  let state = "ready";
+  let elapsed = 0;
+  let score = 0;
+  let best = loadBest();
+  let lives = 3;
+  let angle = -Math.PI / 2;
+  let spawnTimer = 0;
+  let invulnerable = 0;
+  let shake = 0;
+  let objects = [];
+  let lastTime = 0;
+  let hudTimer = 0;
+  let soundContext;
+
+  bestElement.textContent = formatScore(best);
+
+  function loadBest() {
+    try {
+      return Number.parseInt(localStorage.getItem("jade-centrifuge-best"), 10) || 0;
+    } catch (error) {
+      console.warn("Could not read the saved best score.", error);
+      return 0;
+    }
+  }
+
+  function saveBest(value) {
+    try {
+      localStorage.setItem("jade-centrifuge-best", String(value));
+    } catch (error) {
+      console.warn("Could not save the best score.", error);
+    }
+  }
+
+  function formatScore(value) {
+    return String(value).padStart(5, "0");
+  }
+
+  function resize() {
+    const rect = canvas.getBoundingClientRect();
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = rect.width;
+    height = rect.height;
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    centerX = width / 2;
+    centerY = height / 2;
+    orbitRadius = Math.min(width, height) * 0.3;
+  }
+
+  function startGame() {
+    score = 0;
+    lives = 3;
+    elapsed = 0;
+    angle = -Math.PI / 2;
+    spawnTimer = 0.5;
+    invulnerable = 0;
+    shake = 0;
+    objects = [];
+    state = "playing";
+    updateHud();
+    pauseButton.disabled = false;
+    playTone(440, 0.07, "sine", 0.035);
+  }
+
+  function togglePause() {
+    if (state === "playing") {
+      state = "paused";
+      pauseButton.textContent = "▶";
+      pauseButton.setAttribute("aria-label", "Resume game");
+    } else if (state === "paused") {
+      state = "playing";
+      pauseButton.textContent = "Ⅱ";
+      pauseButton.setAttribute("aria-label", "Pause game");
+    }
+  }
+
+  function updateHud() {
+    scoreElement.textContent = formatScore(currentScore());
+    bestElement.textContent = formatScore(best);
+    livesElement.textContent = `${"◆ ".repeat(lives).trim()}${lives ? "" : "—"}`;
+  }
+
+  function currentScore() {
+    return score + Math.floor(elapsed * 2);
+  }
+
+  function addScore(amount) {
+    score += amount;
+    recordBest();
+    updateHud();
+  }
+
+  function recordBest() {
+    const total = currentScore();
+    if (total <= best) return;
+    best = total;
+    saveBest(best);
+  }
+
+  function spawnObject() {
+    const level = Math.min(elapsed / 24, 1.6);
+    const isJade = Math.random() < 0.34;
+    const direction = Math.random() < 0.5 ? -1 : 1;
+    objects.push({
+      type: isJade ? "jade" : "shard",
+      angle: Math.random() * TAU,
+      radius: orbitRadius * (0.08 + Math.random() * 0.12),
+      speed: orbitRadius * (isJade ? 0.31 : 0.25 + level * 0.035),
+      spin: direction * (0.18 + Math.random() * 0.6 + level * 0.12),
+      size: isJade ? 8 : 10 + Math.random() * 4,
+      rotation: Math.random() * TAU,
+      wobble: Math.random() * TAU,
+    });
+  }
+
+  function update(dt) {
+    elapsed += dt;
+    invulnerable = Math.max(0, invulnerable - dt);
+    shake = Math.max(0, shake - dt * 18);
+
+    const keyboardDirection = (keys.has("ArrowRight") || keys.has("d") || keys.has("D") ? 1 : 0)
+      - (keys.has("ArrowLeft") || keys.has("a") || keys.has("A") ? 1 : 0);
+    const pointerDirection = (pointerDirections.has("right") ? 1 : 0)
+      - (pointerDirections.has("left") ? 1 : 0);
+    angle += (keyboardDirection || pointerDirection) * 3.25 * dt;
+
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      spawnObject();
+      const interval = Math.max(0.34, 0.92 - elapsed * 0.006);
+      spawnTimer = interval * (0.72 + Math.random() * 0.55);
+    }
+
+    const playerX = centerX + Math.cos(angle) * orbitRadius;
+    const playerY = centerY + Math.sin(angle) * orbitRadius;
+    for (let i = objects.length - 1; i >= 0; i--) {
+      const item = objects[i];
+      item.radius += item.speed * dt;
+      item.angle += item.spin * dt;
+      item.rotation += dt * (item.type === "jade" ? 1.6 : 1);
+      item.wobble += dt * 2;
+
+      const distanceFromOrbit = Math.abs(item.radius - orbitRadius);
+      if (distanceFromOrbit < item.size + 10) {
+        const x = centerX + Math.cos(item.angle) * item.radius;
+        const y = centerY + Math.sin(item.angle) * item.radius;
+        if (Math.hypot(x - playerX, y - playerY) < item.size + 11) {
+          objects.splice(i, 1);
+          if (item.type === "jade") {
+            addScore(100);
+            playTone(740, 0.12, "sine", 0.045);
+          } else if (invulnerable <= 0) {
+            lives -= 1;
+            invulnerable = 1.35;
+            shake = 7;
+            updateHud();
+            playTone(120, 0.2, "sawtooth", 0.035);
+            if (lives <= 0) {
+              state = "gameover";
+              pauseButton.disabled = true;
+            }
+          }
+          continue;
+        }
+      }
+
+      if (item.radius > orbitRadius * 1.35) objects.splice(i, 1);
+    }
+
+    hudTimer += dt;
+    if (hudTimer > 0.2) {
+      recordBest();
+      scoreElement.textContent = formatScore(currentScore());
+      bestElement.textContent = formatScore(best);
+      hudTimer = 0;
+    }
+  }
+
+  function playTone(frequency, duration, type, volume) {
+    try {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return;
+      soundContext = soundContext || new AudioContextClass();
+      if (soundContext.state === "suspended") soundContext.resume();
+      const oscillator = soundContext.createOscillator();
+      const gain = soundContext.createGain();
+      oscillator.type = type;
+      oscillator.frequency.value = frequency;
+      gain.gain.setValueAtTime(volume, soundContext.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, soundContext.currentTime + duration);
+      oscillator.connect(gain);
+      gain.connect(soundContext.destination);
+      oscillator.start();
+      oscillator.stop(soundContext.currentTime + duration);
+    } catch (error) {
+      console.warn("Game audio could not be played.", error);
+    }
+  }
+
+  function drawBackground(time) {
+    const gradient = ctx.createRadialGradient(centerX, centerY, 8, centerX, centerY, Math.max(width, height) * 0.72);
+    gradient.addColorStop(0, "#10271b");
+    gradient.addColorStop(0.48, "#091811");
+    gradient.addColorStop(1, "#06100c");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, width, height);
+
+    for (const star of stars) {
+      const alpha = 0.18 + (Math.sin(time * star.speed + star.phase) + 1) * 0.2;
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = "#b5f2ca";
+      ctx.beginPath();
+      ctx.arc(star.x * width, star.y * height, star.radius, 0, TAU);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawCore(time) {
+    const pulse = Math.sin(time * 1.8) * 2;
+    const coreRadius = Math.max(28, orbitRadius * 0.43);
+    const glow = ctx.createRadialGradient(centerX, centerY, coreRadius * 0.3, centerX, centerY, coreRadius * 1.65);
+    glow.addColorStop(0, "rgba(54, 194, 111, 0.14)");
+    glow.addColorStop(1, "rgba(35, 155, 89, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, coreRadius * 1.65, 0, TAU);
+    ctx.fill();
+
+    ctx.save();
+    ctx.translate(centerX, centerY);
+    ctx.rotate(time * 0.22);
+    for (let i = 0; i < 6; i++) {
+      ctx.rotate(TAU / 6);
+      ctx.beginPath();
+      ctx.moveTo(coreRadius * 0.22, -coreRadius * 0.12);
+      ctx.quadraticCurveTo(coreRadius * 0.97, -coreRadius * 0.26, coreRadius * 0.75, 0);
+      ctx.quadraticCurveTo(coreRadius * 0.97, coreRadius * 0.26, coreRadius * 0.22, coreRadius * 0.12);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(86, 199, 123, 0.14)";
+      ctx.strokeStyle = "rgba(117, 226, 151, 0.16)";
+      ctx.lineWidth = 1;
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    const core = ctx.createRadialGradient(centerX - coreRadius * 0.25, centerY - coreRadius * 0.28, 1, centerX, centerY, coreRadius * 0.75);
+    core.addColorStop(0, "#1c4931");
+    core.addColorStop(0.7, "#102a1d");
+    core.addColorStop(1, "#0b1c13");
+    ctx.fillStyle = core;
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, coreRadius + pulse, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(137, 226, 162, 0.2)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, coreRadius * 0.67, 0, TAU);
+    ctx.strokeStyle = "rgba(137, 226, 162, 0.14)";
+    ctx.setLineDash([2, 5]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    const centerGlow = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, coreRadius * 0.36);
+    centerGlow.addColorStop(0, "rgba(161, 255, 190, 0.95)");
+    centerGlow.addColorStop(0.12, "rgba(95, 220, 137, 0.45)");
+    centerGlow.addColorStop(1, "rgba(55, 180, 103, 0)");
+    ctx.fillStyle = centerGlow;
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, coreRadius * 0.36, 0, TAU);
+    ctx.fill();
+
+    ctx.fillStyle = "rgba(170, 239, 190, 0.62)";
+    ctx.font = "500 8px 'DM Mono', monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("JADE CORE", centerX, centerY + coreRadius + 18);
+  }
+
+  function drawOrbit(time) {
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, orbitRadius, 0, TAU);
+    ctx.strokeStyle = "rgba(120, 193, 145, 0.12)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, orbitRadius, time * 0.2, time * 0.2 + 0.72);
+    ctx.strokeStyle = "rgba(128, 225, 160, 0.3)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    for (let i = 0; i < 48; i++) {
+      const tickAngle = (i / 48) * TAU + time * 0.015;
+      const major = i % 4 === 0;
+      const inner = orbitRadius - (major ? 7 : 3);
+      ctx.beginPath();
+      ctx.moveTo(centerX + Math.cos(tickAngle) * inner, centerY + Math.sin(tickAngle) * inner);
+      ctx.lineTo(centerX + Math.cos(tickAngle) * orbitRadius, centerY + Math.sin(tickAngle) * orbitRadius);
+      ctx.strokeStyle = major ? "rgba(157, 223, 175, 0.22)" : "rgba(157, 223, 175, 0.1)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  }
+
+  function drawObject(item, time) {
+    const x = centerX + Math.cos(item.angle) * item.radius;
+    const y = centerY + Math.sin(item.angle) * item.radius;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(item.rotation + Math.sin(item.wobble) * 0.08);
+
+    if (item.type === "jade") {
+      ctx.shadowColor = "#62f2a0";
+      ctx.shadowBlur = 17 + Math.sin(time * 5 + item.wobble) * 3;
+      ctx.beginPath();
+      ctx.moveTo(0, -item.size);
+      ctx.lineTo(item.size * 0.68, -item.size * 0.18);
+      ctx.lineTo(item.size * 0.48, item.size * 0.82);
+      ctx.lineTo(-item.size * 0.48, item.size * 0.82);
+      ctx.lineTo(-item.size * 0.68, -item.size * 0.18);
+      ctx.closePath();
+      ctx.fillStyle = "#8ff8b0";
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.beginPath();
+      ctx.moveTo(0, -item.size * 0.58);
+      ctx.lineTo(item.size * 0.32, -item.size * 0.06);
+      ctx.lineTo(0, item.size * 0.52);
+      ctx.lineTo(-item.size * 0.32, -item.size * 0.06);
+      ctx.closePath();
+      ctx.fillStyle = "#c8ffd2";
+      ctx.fill();
+    } else {
+      ctx.shadowColor = "rgba(255, 111, 99, 0.65)";
+      ctx.shadowBlur = 11;
+      ctx.beginPath();
+      ctx.moveTo(0, -item.size);
+      ctx.lineTo(item.size * 0.73, -item.size * 0.08);
+      ctx.lineTo(item.size * 0.34, item.size * 0.28);
+      ctx.lineTo(item.size * 0.52, item.size);
+      ctx.lineTo(-item.size * 0.2, item.size * 0.58);
+      ctx.lineTo(-item.size * 0.78, item.size * 0.3);
+      ctx.lineTo(-item.size * 0.46, -item.size * 0.08);
+      ctx.closePath();
+      ctx.fillStyle = "#f47769";
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "rgba(255, 205, 166, 0.65)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawPlayer(time) {
+    const x = centerX + Math.cos(angle) * orbitRadius;
+    const y = centerY + Math.sin(angle) * orbitRadius;
+    const blink = invulnerable > 0 && Math.floor(time * 15) % 2 === 0;
+    if (blink) return;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle + Math.PI / 2);
+    ctx.shadowColor = "#73f3ab";
+    ctx.shadowBlur = 20;
+    ctx.beginPath();
+    ctx.moveTo(0, -14);
+    ctx.lineTo(9, -3);
+    ctx.quadraticCurveTo(10, 8, 0, 10);
+    ctx.quadraticCurveTo(-10, 8, -9, -3);
+    ctx.closePath();
+    ctx.fillStyle = "#a8ffbf";
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.beginPath();
+    ctx.arc(0, -1, 2.4, 0, TAU);
+    ctx.fillStyle = "#24764a";
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawOverlay(title, lines, buttonLabel, time) {
+    ctx.fillStyle = "rgba(3, 10, 7, 0.63)";
+    ctx.fillRect(0, 0, width, height);
+    const panelWidth = Math.min(350, width - 36);
+    const panelHeight = lines.length > 1 ? 190 : 170;
+    const x = centerX - panelWidth / 2;
+    const y = centerY - panelHeight / 2;
+
+    ctx.fillStyle = "rgba(13, 30, 20, 0.94)";
+    ctx.strokeStyle = "rgba(142, 222, 165, 0.25)";
+    ctx.lineWidth = 1;
+    roundRect(x, y, panelWidth, panelHeight, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#78e9a1";
+    ctx.font = "500 8px 'DM Mono', monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(state === "ready" ? "A JADE CENTRIFUGE ARCADE" : state === "paused" ? "TAKE A BREATH" : state === "gameover" ? "THE SPIN HAS SETTLED" : "THE RING IS WAITING", centerX, y + 34);
+
+    ctx.fillStyle = "#ecf8ef";
+    ctx.font = `700 ${Math.min(25, width * 0.055)}px Manrope, sans-serif`;
+    ctx.fillText(title, centerX, y + 70);
+
+    ctx.fillStyle = "#a0b4a7";
+    ctx.font = "12px Manrope, sans-serif";
+    lines.forEach((line, index) => ctx.fillText(line, centerX, y + 98 + index * 19));
+
+    const buttonY = y + panelHeight - 42;
+    const buttonW = 144;
+    ctx.fillStyle = "#83e9a4";
+    roundRect(centerX - buttonW / 2, buttonY, buttonW, 29, 5);
+    ctx.fill();
+    ctx.fillStyle = "#0b1b11";
+    ctx.font = "700 9px 'DM Mono', monospace";
+    ctx.fillText(buttonLabel, centerX, buttonY + 19);
+    ctx.globalAlpha = 0.4 + (Math.sin(time * 3) + 1) * 0.18;
+    ctx.strokeStyle = "#c3ffd2";
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y + h, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function render(time) {
+    drawBackground(time);
+    ctx.save();
+    if (shake > 0) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+    drawOrbit(time);
+    drawCore(time);
+    objects.forEach((item) => drawObject(item, time));
+    drawPlayer(time);
+    ctx.restore();
+
+    if (state === "ready") {
+      drawOverlay("Find your orbit.", ["Collect jade. Dodge the red shards.", "Hold ← → or A / D to steer."], "CLICK OR PRESS SPACE", time);
+    } else if (state === "paused") {
+      drawOverlay("Paused.", ["Your orbit is on hold."], "PRESS P TO RESUME", time);
+    } else if (state === "gameover") {
+      drawOverlay("One more spin?", [`Score ${formatScore(currentScore())}   ·   Best ${formatScore(best)}`], "CLICK OR PRESS SPACE", time);
+    }
+  }
+
+  function frame(timestamp) {
+    const time = timestamp / 1000;
+    const dt = lastTime ? Math.min((timestamp - lastTime) / 1000, 0.04) : 0;
+    lastTime = timestamp;
+    if (state === "playing") update(dt);
+    render(time);
+    requestAnimationFrame(frame);
+  }
+
+  function setDirection(button, direction, pressed) {
+    if (pressed) {
+      pointerDirections.add(direction);
+      button.classList.add("active");
+    } else {
+      pointerDirections.delete(direction);
+      button.classList.remove("active");
+    }
+  }
+
+  function bindHoldButton(button, direction) {
+    button.addEventListener("pointerdown", (event) => {
+      event.preventDefault();
+      button.setPointerCapture(event.pointerId);
+      setDirection(button, direction, true);
+    });
+    const release = () => setDirection(button, direction, false);
+    button.addEventListener("pointerup", release);
+    button.addEventListener("pointercancel", release);
+    button.addEventListener("lostpointercapture", release);
+    button.addEventListener("contextmenu", (event) => event.preventDefault());
+  }
+
+  function activate() {
+    if (state === "ready" || state === "gameover") startGame();
+    else if (state === "paused") togglePause();
+  }
+
+  canvas.addEventListener("click", activate);
+  leftButton.addEventListener("click", () => {
+    if (state === "ready" || state === "gameover") startGame();
+  });
+  rightButton.addEventListener("click", () => {
+    if (state === "ready" || state === "gameover") startGame();
+  });
+  bindHoldButton(leftButton, "left");
+  bindHoldButton(rightButton, "right");
+
+  pauseButton.addEventListener("click", togglePause);
+  window.addEventListener("keydown", (event) => {
+    if (["ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
+    if (event.key === " " && !event.repeat) {
+      activate();
+      return;
+    }
+    if ((event.key === "p" || event.key === "P" || event.key === "Escape") && !event.repeat) {
+      togglePause();
+      return;
+    }
+    keys.add(event.key);
+  });
+  window.addEventListener("keyup", (event) => keys.delete(event.key));
+  window.addEventListener("blur", () => {
+    keys.clear();
+    pointerDirections.clear();
+    leftButton.classList.remove("active");
+    rightButton.classList.remove("active");
+    if (state === "playing") togglePause();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && state === "playing") togglePause();
+  });
+  window.addEventListener("resize", resize);
+
+  resize();
+  updateHud();
+  pauseButton.disabled = true;
+  requestAnimationFrame(frame);
+})();

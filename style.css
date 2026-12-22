@@ -1,0 +1,189 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap");
+
+:root {
+  color-scheme: dark;
+  font-family: "Manrope", "Segoe UI", sans-serif;
+  background: #07130f;
+  color: #edf5ef;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  --mint: #a4f3c6;
+  --green: #51d590;
+  --muted: #74877d;
+  --line: rgba(179, 225, 197, 0.12);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  background:
+    radial-gradient(ellipse at 50% 30%, rgba(19, 62, 43, 0.2), transparent 55%),
+    #07130f;
+}
+
+button { font: inherit; }
+
+.game-shell {
+  width: min(1120px, calc(100% - 64px));
+  margin: 0 auto;
+  padding: 28px 0 20px;
+}
+
+.topbar, .brand, .topbar-note, .intro, .score-card, .score-item, .controls, .footer {
+  display: flex;
+  align-items: center;
+}
+
+.topbar, .intro, .footer { justify-content: space-between; }
+
+.topbar {
+  height: 36px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 17px;
+}
+
+.brand {
+  gap: 10px;
+  color: #e8f4ec;
+  text-decoration: none;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+}
+
+.brand-mark { color: var(--green); font-size: 19px; line-height: 1; }
+.brand-light { color: #62736a; font-weight: 500; }
+.topbar-note, .eyebrow, .score-label, .footer, .move-button small {
+  font-family: "DM Mono", Consolas, monospace;
+  letter-spacing: 0.12em;
+}
+
+.topbar-note { gap: 8px; color: #81958a; font-size: 9px; }
+.live-dot { width: 6px; height: 6px; border-radius: 50%; background: #6de5a1; box-shadow: 0 0 10px #6de5a1; }
+
+.intro { min-height: 145px; padding: 20px 2px 18px; }
+.eyebrow { margin: 0 0 8px; color: #7bc99c; font-size: 9px; }
+h1 { margin: 0; font-size: clamp(26px, 4vw, 39px); font-weight: 600; letter-spacing: -0.055em; line-height: 1.15; }
+h1 span { color: var(--mint); }
+.subtitle { margin: 8px 0 0; color: #82948a; font-size: 13px; }
+
+.score-card {
+  min-width: 205px;
+  justify-content: space-between;
+  gap: 21px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 13px 18px;
+  background: rgba(16, 31, 24, 0.72);
+}
+
+.score-item { flex-direction: column; align-items: flex-start; gap: 4px; }
+.score-label { color: #819187; font-size: 8px; }
+.score-value { color: #c9ffdd; font-family: "DM Mono", Consolas, monospace; font-size: 20px; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; }
+.best-value { color: #9bab9f; }
+.score-divider { height: 32px; width: 1px; background: var(--line); }
+
+.game-frame {
+  overflow: hidden;
+  border: 1px solid rgba(153, 217, 178, 0.18);
+  border-radius: 11px;
+  background: #07120e;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.28), 0 0 50px rgba(29, 115, 69, 0.08);
+}
+
+.canvas-wrap { position: relative; overflow: hidden; width: 100%; aspect-ratio: 16 / 9; }
+canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+.arena-hud {
+  position: absolute;
+  inset: 14px 16px auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.lives { color: #87edb1; font-size: 13px; letter-spacing: 0.22em; text-shadow: 0 0 12px rgba(87, 232, 148, 0.35); }
+.pause-button {
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgba(180, 218, 192, 0.2);
+  border-radius: 6px;
+  background: rgba(10, 25, 18, 0.68);
+  color: #b6c8bc;
+  cursor: pointer;
+  font-size: 14px;
+  pointer-events: auto;
+}
+.pause-button:hover { border-color: rgba(164, 243, 198, 0.55); color: var(--mint); }
+.pause-button:disabled { visibility: hidden; }
+
+.controls {
+  justify-content: space-between;
+  min-height: 62px;
+  border-top: 1px solid var(--line);
+  padding: 8px 15px;
+  background: rgba(11, 24, 17, 0.9);
+}
+
+.move-button {
+  display: flex;
+  width: 94px;
+  height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid rgba(160, 212, 177, 0.17);
+  border-radius: 6px;
+  background: rgba(26, 48, 34, 0.55);
+  color: #c4f4d3;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  transition: background 120ms, border-color 120ms, transform 120ms;
+}
+
+.move-button span { font-size: 17px; }
+.move-button small { color: #8da296; font-size: 8px; }
+.move-button:hover, .move-button.active { border-color: rgba(126, 234, 162, 0.6); background: rgba(42, 100, 61, 0.55); }
+.move-button.active { transform: scale(0.96); }
+.control-hint { display: flex; align-items: center; gap: 5px; margin: 0; color: #829187; font-size: 10px; }
+.control-hint span { padding: 0 4px; color: #42584a; }
+kbd { min-width: 19px; border: 1px solid rgba(176, 211, 186, 0.19); border-radius: 4px; padding: 3px 4px; color: #c1d2c7; background: rgba(255,255,255,0.03); font: 9px "DM Mono", Consolas, monospace; text-align: center; }
+
+.footer { padding: 15px 2px 0; color: #607267; font-size: 8px; }
+.footer b { padding-left: 5px; color: #6bd694; font-size: 12px; }
+button:focus-visible { outline: 2px solid #a4f3c6; outline-offset: 3px; }
+
+@media (max-width: 680px) {
+  .game-shell { width: min(100% - 28px, 560px); padding-top: 18px; }
+  .intro { min-height: 138px; align-items: flex-end; gap: 10px; }
+  .score-card { min-width: auto; gap: 12px; padding: 10px; }
+  .score-value { font-size: 16px; }
+  .subtitle { max-width: 230px; font-size: 11px; }
+  .control-hint { font-size: 0; gap: 4px; }
+  .control-hint kbd { font-size: 9px; }
+  .control-hint span { font-size: 10px; }
+  .controls { min-height: 58px; padding: 7px 9px; }
+  .move-button { width: 76px; height: 40px; }
+  .footer { font-size: 7px; }
+}
+
+@media (max-width: 390px) {
+  .topbar-note { font-size: 0; }
+  .intro { align-items: flex-start; flex-direction: column; justify-content: center; gap: 11px; padding: 16px 2px; }
+  .score-card { position: absolute; right: 14px; margin-top: 0; }
+  .intro { position: relative; }
+  .score-card { top: 13px; }
+  h1 { font-size: 28px; }
+  .subtitle { margin-top: 4px; }
+  .control-hint { gap: 3px; }
+  .control-hint span { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
+}
