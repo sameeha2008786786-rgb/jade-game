@@ -369,7 +369,6 @@
   }
 
   function drawCore(time) {
-    const pulse = Math.sin(time * 1.8) * 2;
     const coreRadius = Math.max(28, orbitRadius * 0.43);
     const glow = ctx.createRadialGradient(centerX, centerY, coreRadius * 0.3, centerX, centerY, coreRadius * 1.65);
     glow.addColorStop(0, "rgba(54, 194, 111, 0.14)");
@@ -379,56 +378,110 @@
     ctx.arc(centerX, centerY, coreRadius * 1.65, 0, TAU);
     ctx.fill();
 
+    const nodeOffset = coreRadius * 0.53;
+    const drumRadius = coreRadius * 0.39;
+    const pulse = Math.sin(time * 1.8) * 1.2;
+
     ctx.save();
     ctx.translate(centerX, centerY);
-    ctx.rotate(time * 0.22);
-    for (let i = 0; i < 6; i++) {
-      ctx.rotate(TAU / 6);
-      ctx.beginPath();
-      ctx.moveTo(coreRadius * 0.22, -coreRadius * 0.12);
-      ctx.quadraticCurveTo(coreRadius * 0.97, -coreRadius * 0.26, coreRadius * 0.75, 0);
-      ctx.quadraticCurveTo(coreRadius * 0.97, coreRadius * 0.26, coreRadius * 0.22, coreRadius * 0.12);
-      ctx.closePath();
-      ctx.fillStyle = "rgba(86, 199, 123, 0.14)";
-      ctx.strokeStyle = "rgba(117, 226, 151, 0.16)";
-      ctx.lineWidth = 1;
-      ctx.fill();
-      ctx.stroke();
-    }
+    ctx.rotate(time * 0.4);
+    ctx.fillStyle = "#304e3c";
+    ctx.strokeStyle = "rgba(164, 243, 198, 0.5)";
+    ctx.lineWidth = Math.max(2, coreRadius * 0.09);
+    roundRect(-nodeOffset * 0.72, -coreRadius * 0.11, nodeOffset * 1.44, coreRadius * 0.22, coreRadius * 0.1);
+    ctx.fill();
+    ctx.stroke();
     ctx.restore();
 
-    const core = ctx.createRadialGradient(centerX - coreRadius * 0.25, centerY - coreRadius * 0.28, 1, centerX, centerY, coreRadius * 0.75);
-    core.addColorStop(0, "#1c4931");
-    core.addColorStop(0.7, "#102a1d");
-    core.addColorStop(1, "#0b1c13");
-    ctx.fillStyle = core;
+    drawDensityDrum(centerX - nodeOffset, centerY, drumRadius + pulse * 0.2, time * 0.9, "NODE A", "1.08");
+    drawDensityDrum(centerX + nodeOffset, centerY, drumRadius - pulse * 0.2, -time * 0.72, "NODE B", "0.92");
+
+    ctx.fillStyle = "#baf5c9";
+    ctx.shadowColor = "#81edaa";
+    ctx.shadowBlur = 9;
     ctx.beginPath();
-    ctx.arc(centerX, centerY, coreRadius + pulse, 0, TAU);
+    ctx.arc(centerX, centerY, Math.max(2, coreRadius * 0.055), 0, TAU);
     ctx.fill();
-    ctx.strokeStyle = "rgba(137, 226, 162, 0.2)";
-    ctx.lineWidth = 1;
+    ctx.shadowBlur = 0;
+  }
+
+  function drawDensityDrum(x, y, radius, rotation, label, density) {
+    ctx.save();
+    ctx.translate(x, y);
+
+    const housing = ctx.createRadialGradient(-radius * 0.3, -radius * 0.38, 1, 0, 0, radius * 1.15);
+    housing.addColorStop(0, "#385b43");
+    housing.addColorStop(0.58, "#172b20");
+    housing.addColorStop(1, "#07130e");
+    ctx.fillStyle = housing;
+    ctx.strokeStyle = "rgba(171, 238, 188, 0.72)";
+    ctx.lineWidth = Math.max(1.3, radius * 0.08);
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, TAU);
+    ctx.fill();
     ctx.stroke();
 
+    ctx.strokeStyle = "rgba(143, 226, 164, 0.34)";
+    ctx.lineWidth = Math.max(1, radius * 0.045);
     ctx.beginPath();
-    ctx.arc(centerX, centerY, coreRadius * 0.67, 0, TAU);
-    ctx.strokeStyle = "rgba(137, 226, 162, 0.14)";
-    ctx.setLineDash([2, 5]);
+    ctx.arc(0, 0, radius * 0.83, 0, TAU);
     ctx.stroke();
-    ctx.setLineDash([]);
 
-    const centerGlow = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, coreRadius * 0.36);
-    centerGlow.addColorStop(0, "rgba(161, 255, 190, 0.95)");
-    centerGlow.addColorStop(0.12, "rgba(95, 220, 137, 0.45)");
-    centerGlow.addColorStop(1, "rgba(55, 180, 103, 0)");
-    ctx.fillStyle = centerGlow;
+    ctx.save();
+    ctx.rotate(rotation);
+    for (let i = 0; i < 12; i++) {
+      ctx.rotate(TAU / 12);
+      ctx.fillStyle = i % 3 === 0 ? "#a5e8ae" : "#547e5c";
+      ctx.fillRect(radius * 0.73, -Math.max(1, radius * 0.035), radius * 0.15, Math.max(2, radius * 0.07));
+    }
+
+    ctx.strokeStyle = "rgba(170, 246, 184, 0.65)";
+    ctx.lineWidth = Math.max(1, radius * 0.06);
     ctx.beginPath();
-    ctx.arc(centerX, centerY, coreRadius * 0.36, 0, TAU);
-    ctx.fill();
+    ctx.arc(0, 0, radius * 0.63, -0.5, 1.65);
+    ctx.stroke();
+    ctx.restore();
 
-    ctx.fillStyle = "rgba(170, 239, 190, 0.62)";
-    ctx.font = "500 8px 'DM Mono', monospace";
+    const tablet = ctx.createRadialGradient(-radius * 0.18, -radius * 0.24, 1, 0, 0, radius * 0.59);
+    tablet.addColorStop(0, "#b4f7bd");
+    tablet.addColorStop(0.34, "#56c77b");
+    tablet.addColorStop(1, "#155338");
+    ctx.fillStyle = tablet;
+    ctx.strokeStyle = "rgba(200, 255, 207, 0.72)";
+    ctx.lineWidth = Math.max(1, radius * 0.045);
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.52, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.save();
+    ctx.rotate(rotation * 0.55);
+    ctx.strokeStyle = "rgba(226, 255, 224, 0.36)";
+    ctx.lineWidth = Math.max(1, radius * 0.035);
+    ctx.beginPath();
+    ctx.moveTo(-radius * 0.34, 0);
+    ctx.lineTo(radius * 0.34, 0);
+    ctx.moveTo(0, -radius * 0.34);
+    ctx.lineTo(0, radius * 0.34);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = "#e1ffe4";
+    ctx.shadowColor = "#89f4a8";
+    ctx.shadowBlur = 5;
+    ctx.beginPath();
+    ctx.arc(0, 0, Math.max(1.5, radius * 0.09), 0, TAU);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = "rgba(188, 248, 200, 0.9)";
+    ctx.font = `500 ${Math.max(7, radius * 0.24)}px 'DM Mono', monospace`;
     ctx.textAlign = "center";
-    ctx.fillText("JADE CORE", centerX, centerY + coreRadius + 18);
+    ctx.fillText(label, 0, radius + Math.max(9, radius * 0.42));
+    ctx.fillStyle = "rgba(143, 225, 163, 0.72)";
+    ctx.font = `400 ${Math.max(6, radius * 0.2)}px 'DM Mono', monospace`;
+    ctx.fillText(`D${density} g/cc`, 0, radius + Math.max(16, radius * 0.72));
+    ctx.restore();
   }
 
   function drawOrbit(time) {
