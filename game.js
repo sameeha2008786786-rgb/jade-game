@@ -34,6 +34,8 @@
   let best = loadBest();
   let lives = 3;
   let angle = -Math.PI / 2;
+  let playerTurn = 0;
+  let interactionPulse = 0;
   let spawnTimer = 0;
   let invulnerable = 0;
   let shake = 0;
@@ -83,6 +85,8 @@
     lives = 3;
     elapsed = 0;
     angle = -Math.PI / 2;
+    playerTurn = 0;
+    interactionPulse = 0;
     spawnTimer = 0.5;
     invulnerable = 0;
     shake = 0;
@@ -153,12 +157,15 @@
     elapsed += dt;
     invulnerable = Math.max(0, invulnerable - dt);
     shake = Math.max(0, shake - dt * 18);
+    interactionPulse = Math.max(0, interactionPulse - dt * 2.8);
 
     const keyboardDirection = (keys.has("ArrowRight") || keys.has("d") || keys.has("D") ? 1 : 0)
       - (keys.has("ArrowLeft") || keys.has("a") || keys.has("A") ? 1 : 0);
     const pointerDirection = (pointerDirections.has("right") ? 1 : 0)
       - (pointerDirections.has("left") ? 1 : 0);
-    angle += (keyboardDirection || pointerDirection) * 3.25 * dt;
+    const movementDirection = keyboardDirection || pointerDirection;
+    angle += movementDirection * 3.25 * dt;
+    playerTurn += (movementDirection - playerTurn) * Math.min(1, dt * 8);
 
     spawnTimer -= dt;
     if (spawnTimer <= 0) {
@@ -184,9 +191,11 @@
         if (Math.hypot(x - playerX, y - playerY) < item.size + 11) {
           objects.splice(i, 1);
           if (item.type === "jade") {
+            interactionPulse = 1;
             addScore(100);
             playTone(740, 0.12, "sine", 0.045);
           } else if (invulnerable <= 0) {
+            interactionPulse = 1;
             lives -= 1;
             invulnerable = 1.35;
             shake = 7;
@@ -506,21 +515,89 @@
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(angle + Math.PI / 2);
-    ctx.shadowColor = "#73f3ab";
-    ctx.shadowBlur = 20;
+
+    const pulse = 1 + interactionPulse * 0.16;
+    ctx.scale(pulse, pulse);
+
+    // Hover glow and rotating centrifuge couplers make the small bot read as a mechanism.
+    ctx.strokeStyle = `rgba(164, 243, 198, ${0.16 + interactionPulse * 0.42})`;
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(0, -14);
-    ctx.lineTo(9, -3);
-    ctx.quadraticCurveTo(10, 8, 0, 10);
-    ctx.quadraticCurveTo(-10, 8, -9, -3);
+    ctx.arc(0, 0, 15 + interactionPulse * 5, 0, TAU);
+    ctx.stroke();
+
+    ctx.save();
+    ctx.rotate(time * (2.4 + playerTurn * 0.8));
+    ctx.fillStyle = "#70c98e";
+    ctx.beginPath();
+    ctx.arc(0, -12.5, 1.7, 0, TAU);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(12.5, 0, 1.7, 0, TAU);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0, 12.5, 1.7, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.shadowColor = invulnerable > 0 ? "#b8fbd0" : "#73f3ab";
+    ctx.shadowBlur = 16 + interactionPulse * 10;
+
+    // Compact armored shell.
+    ctx.beginPath();
+    ctx.moveTo(0, -11);
+    ctx.lineTo(8, -7);
+    ctx.lineTo(10, 4);
+    ctx.lineTo(6, 9);
+    ctx.lineTo(-6, 9);
+    ctx.lineTo(-10, 4);
+    ctx.lineTo(-8, -7);
     ctx.closePath();
-    ctx.fillStyle = "#a8ffbf";
+    ctx.fillStyle = "#9df4b7";
     ctx.fill();
     ctx.shadowBlur = 0;
+
+    ctx.strokeStyle = "#d0fbd9";
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.arc(0, -1, 2.4, 0, TAU);
-    ctx.fillStyle = "#24764a";
+    ctx.moveTo(-6, -5);
+    ctx.lineTo(0, -8);
+    ctx.lineTo(6, -5);
+    ctx.stroke();
+
+    // Jade sensor eye.
+    ctx.beginPath();
+    ctx.arc(0, 0, 3.2 + interactionPulse, 0, TAU);
+    ctx.fillStyle = "#d5ffe0";
     ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0, 0, 1.8, 0, TAU);
+    ctx.fillStyle = "#257b4d";
+    ctx.fill();
+
+    // Mechanical feet grip the moving ring.
+    ctx.fillStyle = "#4da56d";
+    ctx.fillRect(-10, 7, 5, 4);
+    ctx.fillRect(5, 7, 5, 4);
+    ctx.strokeStyle = "rgba(212, 255, 222, 0.75)";
+    ctx.beginPath();
+    ctx.moveTo(-9, 10);
+    ctx.lineTo(-12, 13);
+    ctx.moveTo(9, 10);
+    ctx.lineTo(12, 13);
+    ctx.stroke();
+
+    // Directional thruster glow.
+    if (playerTurn !== 0) {
+      ctx.fillStyle = `rgba(128, 241, 170, ${0.35 + Math.abs(playerTurn) * 0.35})`;
+      const thrusterX = playerTurn > 0 ? -7 : 7;
+      ctx.beginPath();
+      ctx.moveTo(thrusterX - 3, 10);
+      ctx.lineTo(thrusterX, 16 + Math.abs(playerTurn) * 3);
+      ctx.lineTo(thrusterX + 3, 10);
+      ctx.closePath();
+      ctx.fill();
+    }
     ctx.restore();
   }
 
