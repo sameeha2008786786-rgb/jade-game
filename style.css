@@ -107,6 +107,7 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 }
 
 .lives { color: #87edb1; font-size: 13px; letter-spacing: 0.22em; text-shadow: 0 0 12px rgba(87, 232, 148, 0.35); }
+.level { color: #c9ffdd; font: 500 10px "DM Mono", Consolas, monospace; letter-spacing: 0.14em; text-shadow: 0 0 12px rgba(87, 232, 148, 0.35); }
 .pause-button {
   width: 30px;
   height: 30px;

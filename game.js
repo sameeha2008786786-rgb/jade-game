@@ -6,6 +6,7 @@
   const scoreElement = document.getElementById("score");
   const bestElement = document.getElementById("best");
   const livesElement = document.getElementById("lives");
+  const levelElement = document.getElementById("level");
   const pauseButton = document.getElementById("pause-button");
   const leftButton = document.getElementById("left-button");
   const rightButton = document.getElementById("right-button");
@@ -108,10 +109,15 @@
     scoreElement.textContent = formatScore(currentScore());
     bestElement.textContent = formatScore(best);
     livesElement.textContent = `${"◆ ".repeat(lives).trim()}${lives ? "" : "—"}`;
+    levelElement.textContent = `LEVEL ${currentLevel()}`;
   }
 
   function currentScore() {
     return score + Math.floor(elapsed * 2);
+  }
+
+  function currentLevel() {
+    return currentScore() >= 5 ? 2 : 1;
   }
 
   function addScore(amount) {
@@ -158,14 +164,15 @@
     if (spawnTimer <= 0) {
       spawnObject();
       const interval = Math.max(0.34, 0.92 - elapsed * 0.006);
-      spawnTimer = interval * (0.72 + Math.random() * 0.55);
+      spawnTimer = interval * (0.72 + Math.random() * 0.55) * (currentLevel() === 2 ? 0.72 : 1);
     }
 
+    const speedMultiplier = currentLevel() === 2 ? 1.4 : 1;
     const playerX = centerX + Math.cos(angle) * orbitRadius;
     const playerY = centerY + Math.sin(angle) * orbitRadius;
     for (let i = objects.length - 1; i >= 0; i--) {
       const item = objects[i];
-      item.radius += item.speed * dt;
+      item.radius += item.speed * speedMultiplier * dt;
       item.angle += item.spin * dt;
       item.rotation += dt * (item.type === "jade" ? 1.6 : 1);
       item.wobble += dt * 2;
@@ -200,8 +207,7 @@
     hudTimer += dt;
     if (hudTimer > 0.2) {
       recordBest();
-      scoreElement.textContent = formatScore(currentScore());
-      bestElement.textContent = formatScore(best);
+      updateHud();
       hudTimer = 0;
     }
   }
