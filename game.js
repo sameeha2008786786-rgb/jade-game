@@ -6,7 +6,7 @@
   const scoreElement = document.getElementById("score");
   const bestElement = document.getElementById("best");
   const livesElement = document.getElementById("lives");
-  const levelElement = document.getElementById("level");
+  const sortCountElement = document.getElementById("sort-count");
   const pauseButton = document.getElementById("pause-button");
   const leftButton = document.getElementById("left-button");
   const rightButton = document.getElementById("right-button");
@@ -31,6 +31,8 @@
   let state = "ready";
   let elapsed = 0;
   let score = 0;
+  let sortedPositive = 0;
+  let sortedNegative = 0;
   let best = loadBest();
   let lives = 3;
   let angle = -Math.PI / 2;
@@ -46,6 +48,7 @@
   let invulnerable = 0;
   let shake = 0;
   let objects = [];
+  let separations = [];
   let lastTime = 0;
   let hudTimer = 0;
   let soundContext;
@@ -88,6 +91,8 @@
 
   function startGame() {
     score = 0;
+    sortedPositive = 0;
+    sortedNegative = 0;
     lives = 3;
     elapsed = 0;
     angle = -Math.PI / 2;
@@ -99,6 +104,7 @@
     invulnerable = 0;
     shake = 0;
     objects = [];
+    separations = [];
     state = "playing";
     updateHud();
     pauseButton.disabled = false;
@@ -121,7 +127,7 @@
     scoreElement.textContent = formatScore(currentScore());
     bestElement.textContent = formatScore(best);
     livesElement.textContent = `${"◆ ".repeat(lives).trim()}${lives ? "" : "—"}`;
-    levelElement.textContent = `LEVEL ${currentLevel()}`;
+    sortCountElement.textContent = formatScore(sortedPositive + sortedNegative);
   }
 
   function currentScore() {
@@ -148,7 +154,7 @@
   function spawnObject() {
     const level = Math.min(elapsed / 24, 1.6);
     const roll = Math.random();
-    const type = roll < 0.12 ? "ore" : roll < 0.46 ? "jade" : "shard";
+    const type = roll < 0.28 ? "ore" : roll < 0.48 ? "jade" : "shard";
     const isCollectible = type !== "shard";
     const direction = Math.random() < 0.5 ? -1 : 1;
     objects.push({
@@ -169,6 +175,7 @@
     shake = Math.max(0, shake - dt * 18);
     interactionPulse = Math.max(0, interactionPulse - dt * 2.8);
     updateDrumRotations(dt);
+    updateSeparations(dt);
 
     const keyboardDirection = (keys.has("ArrowRight") || keys.has("d") || keys.has("D") ? 1 : 0)
       - (keys.has("ArrowLeft") || keys.has("a") || keys.has("A") ? 1 : 0);
@@ -201,10 +208,14 @@
         const y = centerY + Math.sin(item.angle) * item.radius;
         if (Math.hypot(x - playerX, y - playerY) < item.size + 11) {
           objects.splice(i, 1);
-          if (item.type === "jade" || item.type === "ore") {
+          if (item.type === "ore") {
+            beginSeparation(x, y);
             interactionPulse = 1;
-            addScore(item.type === "ore" ? 250 : 100);
-            playTone(item.type === "ore" ? 920 : 740, 0.12, "sine", 0.045);
+            playTone(920, 0.12, "sine", 0.045);
+          } else if (item.type === "jade") {
+            interactionPulse = 1;
+            addScore(100);
+            playTone(740, 0.12, "sine", 0.045);
           } else if (invulnerable <= 0) {
             interactionPulse = 1;
             lives -= 1;
@@ -229,6 +240,36 @@
       recordBest();
       updateHud();
       hudTimer = 0;
+    }
+  }
+
+  function beginSeparation(x, y) {
+    const destinations = [
+      { polarity: "+", radius: orbitRadius * 1.36, angle: -Math.PI / 2 },
+      { polarity: "−", radius: orbitRadius * 1.5, angle: Math.PI / 2 },
+    ];
+    for (const destination of destinations) {
+      separations.push({
+        polarity: destination.polarity,
+        startX: x,
+        startY: y,
+        targetX: centerX + Math.cos(destination.angle) * destination.radius,
+        targetY: centerY + Math.sin(destination.angle) * destination.radius,
+        progress: 0,
+      });
+    }
+  }
+
+  function updateSeparations(dt) {
+    for (let i = separations.length - 1; i >= 0; i--) {
+      const piece = separations[i];
+      piece.progress += dt * 1.5;
+      if (piece.progress < 1) continue;
+      separations.splice(i, 1);
+      if (piece.polarity === "+") sortedPositive++;
+      else sortedNegative++;
+      addScore(125);
+      updateHud();
     }
   }
 
@@ -527,6 +568,74 @@
     }
   }
 
+  function drawCollectorRings(time) {
+    const collectors = [
+      { polarity: "+", radius: orbitRadius * 1.36, color: "#78edb4", count: sortedPositive },
+      { polarity: "−", radius: orbitRadius * 1.5, color: "#a99af4", count: sortedNegative },
+    ];
+    for (const collector of collectors) {
+      ctx.save();
+      ctx.strokeStyle = collector.color;
+      ctx.globalAlpha = 0.3 + (Math.sin(time * 2.2 + collector.radius) + 1) * 0.08;
+      ctx.lineWidth = 2;
+      ctx.shadowColor = collector.color;
+      ctx.shadowBlur = 9;
+      ctx.beginPath();
+      ctx.arc(centerX, centerY, collector.radius, 0, TAU);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.globalAlpha = 0.72;
+      for (let i = 0; i < 32; i++) {
+        const tickAngle = i / 32 * TAU;
+        const inner = collector.radius - (i % 4 === 0 ? 6 : 3);
+        ctx.beginPath();
+        ctx.moveTo(centerX + Math.cos(tickAngle) * inner, centerY + Math.sin(tickAngle) * inner);
+        ctx.lineTo(centerX + Math.cos(tickAngle) * collector.radius, centerY + Math.sin(tickAngle) * collector.radius);
+        ctx.stroke();
+      }
+
+      const labelAngle = collector.polarity === "+" ? -Math.PI / 4 : Math.PI / 4;
+      const labelX = centerX + Math.cos(labelAngle) * collector.radius;
+      const labelY = centerY + Math.sin(labelAngle) * collector.radius;
+      ctx.fillStyle = collector.color;
+      ctx.font = "500 9px 'DM Mono', monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(`${collector.polarity} RING · ${formatScore(collector.count)}`, labelX, labelY);
+      ctx.restore();
+    }
+  }
+
+  function drawSeparations() {
+    for (const piece of separations) {
+      const progress = Math.min(piece.progress, 1);
+      const x = piece.startX + (piece.targetX - piece.startX) * progress;
+      const y = piece.startY + (piece.targetY - piece.startY) * progress;
+      const color = piece.polarity === "+" ? "#78edb4" : "#a99af4";
+      ctx.save();
+      ctx.globalAlpha = 0.2 + (1 - progress) * 0.65;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(piece.startX, piece.startY);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+      ctx.fillStyle = color;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(x, y, 4, 0, TAU);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#07130f";
+      ctx.font = "700 7px 'DM Mono', monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(piece.polarity, x, y);
+      ctx.restore();
+    }
+  }
+
   function drawObject(item, time) {
     const x = centerX + Math.cos(item.angle) * item.radius;
     const y = centerY + Math.sin(item.angle) * item.radius;
@@ -762,17 +871,19 @@
     ctx.save();
     if (shake > 0) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
     drawOrbit(time);
+    drawCollectorRings(time);
     drawCore(time);
     objects.forEach((item) => drawObject(item, time));
+    drawSeparations();
     drawPlayer(time);
     ctx.restore();
 
     if (state === "ready") {
-      drawOverlay("Find your orbit.", ["Collect jade and mixed ore.", "Ore carries + and - polarity.", "Dodge shards. Steer with ← → or A / D."], "CLICK OR PRESS SPACE", time);
+      drawOverlay("Sort mixed ore.", ["Catch a mixed chunk to split its + and − pieces.", "Each piece flies to its matching outer ring.", "Steer with ← → or A / D; dodge shards."], "CLICK OR PRESS SPACE", time);
     } else if (state === "paused") {
       drawOverlay("Paused.", ["Your orbit is on hold."], "PRESS P TO RESUME", time);
     } else if (state === "gameover") {
-      drawOverlay("One more spin?", [`Score ${formatScore(currentScore())}   ·   Best ${formatScore(best)}`], "CLICK OR PRESS SPACE", time);
+      drawOverlay("One more spin?", [`Sorted ${formatScore(sortedPositive + sortedNegative)} pieces`, `Score ${formatScore(currentScore())}   ·   Best ${formatScore(best)}`], "CLICK OR PRESS SPACE", time);
     }
   }
 
@@ -781,6 +892,7 @@
     const dt = lastTime ? Math.min((timestamp - lastTime) / 1000, 0.04) : 0;
     lastTime = timestamp;
     if (state === "playing") update(dt);
+    else if (state === "gameover") updateSeparations(dt);
     else if (state !== "paused") updateDrumRotations(dt);
     render(time);
     requestAnimationFrame(frame);
