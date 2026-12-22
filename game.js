@@ -138,11 +138,11 @@
   }
 
   function currentScore() {
-    return score + Math.floor(elapsed * 2);
+    return score;
   }
 
   function currentLevel() {
-    return currentScore() >= 5 ? 2 : 1;
+    return elapsed >= 24 ? 2 : 1;
   }
 
   function addScore(amount) {
@@ -245,7 +245,6 @@
 
     hudTimer += dt;
     if (hudTimer > 0.2) {
-      recordBest();
       updateHud();
       hudTimer = 0;
     }
@@ -290,8 +289,8 @@
         connectionEffects.push({ angle: piece.pair.angle, elapsed: 0 });
         shake = Math.max(shake, 3.2);
         playTone(1040, 0.16, "triangle", 0.045);
+        addScore(500);
       }
-      addScore(bridgeLocked ? 375 : 125);
       updateHud();
     }
   }
@@ -1040,7 +1039,7 @@
     ctx.restore();
 
     if (state === "ready") {
-      drawOverlay("Sort mixed ore.", ["Catch ore to split it into + and − blocks.", "Opposite blocks lock into a stable bridge.", "Steer with ← → or A / D; dodge shards."], "CLICK OR PRESS SPACE", time);
+      drawOverlay("Sort mixed ore.", ["Catch ore to split it into + and − blocks.", "Complete a bridge for +500 points.", "Steer with ← → or A / D; dodge shards."], "CLICK OR PRESS SPACE", time);
     } else if (state === "paused") {
       drawOverlay("Paused.", ["Your orbit is on hold."], "PRESS P TO RESUME", time);
     } else if (state === "gameover") {
