@@ -50,6 +50,7 @@
   let objects = [];
   let separations = [];
   let bridges = [];
+  let connectionEffects = [];
   let bridgeSequence = 0;
   let lastTime = 0;
   let hudTimer = 0;
@@ -108,6 +109,7 @@
     objects = [];
     separations = [];
     bridges = [];
+    connectionEffects = [];
     bridgeSequence = 0;
     state = "playing";
     updateHud();
@@ -181,6 +183,7 @@
     interactionPulse = Math.max(0, interactionPulse - dt * 2.8);
     updateDrumRotations(dt);
     updateSeparations(dt);
+    updateConnectionEffects(dt);
 
     const keyboardDirection = (keys.has("ArrowRight") || keys.has("d") || keys.has("D") ? 1 : 0)
       - (keys.has("ArrowLeft") || keys.has("a") || keys.has("A") ? 1 : 0);
@@ -284,10 +287,19 @@
         && piece.pair.arrivedPolarities.includes("−");
       if (bridgeLocked) {
         bridges.push({ angle: piece.pair.angle });
+        connectionEffects.push({ angle: piece.pair.angle, elapsed: 0 });
+        shake = Math.max(shake, 3.2);
         playTone(1040, 0.16, "triangle", 0.045);
       }
       addScore(bridgeLocked ? 375 : 125);
       updateHud();
+    }
+  }
+
+  function updateConnectionEffects(dt) {
+    for (let i = connectionEffects.length - 1; i >= 0; i--) {
+      connectionEffects[i].elapsed += dt;
+      if (connectionEffects[i].elapsed >= 0.9) connectionEffects.splice(i, 1);
     }
   }
 
@@ -686,6 +698,73 @@
     }
   }
 
+  function drawConnectionEffects() {
+    for (const effect of connectionEffects) {
+      const progress = effect.elapsed / 0.9;
+      const fade = 1 - progress;
+      const angle = effect.angle;
+      const startX = centerX + Math.cos(angle) * orbitRadius * 1.36;
+      const startY = centerY + Math.sin(angle) * orbitRadius * 1.36;
+      const endX = centerX + Math.cos(angle + Math.PI) * orbitRadius * 1.5;
+      const endY = centerY + Math.sin(angle + Math.PI) * orbitRadius * 1.5;
+      const dx = endX - startX;
+      const dy = endY - startY;
+      const pulsePosition = Math.min(1, progress * 1.5);
+      const pulseX = startX + dx * pulsePosition;
+      const pulseY = startY + dy * pulsePosition;
+
+      ctx.save();
+      ctx.globalAlpha = fade;
+      ctx.lineCap = "round";
+      ctx.strokeStyle = "#baffd1";
+      ctx.shadowColor = "#8fffb9";
+      ctx.shadowBlur = 22;
+      ctx.lineWidth = 9 * fade + 2;
+      ctx.beginPath();
+      ctx.moveTo(startX, startY);
+      ctx.lineTo(pulseX, pulseY);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      for (const endpoint of [
+        { x: startX, y: startY, color: "#78edb4" },
+        { x: endX, y: endY, color: "#c5b7ff" },
+      ]) {
+        const radius = 5 + progress * 25;
+        ctx.strokeStyle = endpoint.color;
+        ctx.globalAlpha = fade * 0.9;
+        ctx.lineWidth = 2 * fade;
+        ctx.beginPath();
+        ctx.arc(endpoint.x, endpoint.y, radius, 0, TAU);
+        ctx.stroke();
+
+        ctx.fillStyle = "#f0fff2";
+        ctx.shadowColor = endpoint.color;
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.arc(endpoint.x, endpoint.y, 3 + fade * 3, 0, TAU);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        for (let i = 0; i < 6; i++) {
+          const sparkAngle = i * TAU / 6 + progress * 2.5;
+          const distance = 8 + progress * 24;
+          const sparkX = endpoint.x + Math.cos(sparkAngle) * distance;
+          const sparkY = endpoint.y + Math.sin(sparkAngle) * distance;
+          ctx.globalAlpha = fade * (1 - progress * 0.35);
+          ctx.strokeStyle = endpoint.color;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(sparkX, sparkY);
+          ctx.lineTo(sparkX + Math.cos(sparkAngle) * 5, sparkY + Math.sin(sparkAngle) * 5);
+          ctx.stroke();
+        }
+      }
+
+      ctx.restore();
+    }
+  }
+
   function drawSeparations() {
     for (const piece of separations) {
       const progress = Math.min(piece.progress, 1);
@@ -954,6 +1033,7 @@
     drawCollectorRings(time);
     drawCore(time);
     drawBridges();
+    drawConnectionEffects();
     objects.forEach((item) => drawObject(item, time));
     drawSeparations();
     drawPlayer(time);
@@ -973,7 +1053,11 @@
     const dt = lastTime ? Math.min((timestamp - lastTime) / 1000, 0.04) : 0;
     lastTime = timestamp;
     if (state === "playing") update(dt);
-    else if (state === "gameover") updateSeparations(dt);
+    else if (state === "gameover") {
+      updateSeparations(dt);
+      updateConnectionEffects(dt);
+      shake = Math.max(0, shake - dt * 18);
+    }
     else if (state !== "paused") updateDrumRotations(dt);
     render(time);
     requestAnimationFrame(frame);
