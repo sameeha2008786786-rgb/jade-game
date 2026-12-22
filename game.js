@@ -49,6 +49,8 @@
   let shake = 0;
   let objects = [];
   let separations = [];
+  let bridges = [];
+  let bridgeSequence = 0;
   let lastTime = 0;
   let hudTimer = 0;
   let soundContext;
@@ -105,6 +107,8 @@
     shake = 0;
     objects = [];
     separations = [];
+    bridges = [];
+    bridgeSequence = 0;
     state = "playing";
     updateHud();
     pauseButton.disabled = false;
@@ -128,6 +132,7 @@
     bestElement.textContent = formatScore(best);
     livesElement.textContent = `${"◆ ".repeat(lives).trim()}${lives ? "" : "—"}`;
     sortCountElement.textContent = formatScore(sortedPositive + sortedNegative);
+    document.getElementById("bridge-count").textContent = formatScore(bridges.length);
   }
 
   function currentScore() {
@@ -244,13 +249,19 @@
   }
 
   function beginSeparation(x, y) {
+    const pair = {
+      angle: bridgeSequence * (Math.PI * (3 - Math.sqrt(5))),
+      arrived: 0,
+    };
+    bridgeSequence++;
     const destinations = [
-      { polarity: "+", radius: orbitRadius * 1.36, angle: -Math.PI / 2 },
-      { polarity: "−", radius: orbitRadius * 1.5, angle: Math.PI / 2 },
+      { polarity: "+", radius: orbitRadius * 1.36, angle: pair.angle },
+      { polarity: "−", radius: orbitRadius * 1.5, angle: pair.angle + Math.PI },
     ];
     for (const destination of destinations) {
       separations.push({
         polarity: destination.polarity,
+        pair,
         startX: x,
         startY: y,
         targetX: centerX + Math.cos(destination.angle) * destination.radius,
@@ -268,7 +279,13 @@
       separations.splice(i, 1);
       if (piece.polarity === "+") sortedPositive++;
       else sortedNegative++;
-      addScore(125);
+      piece.pair.arrived++;
+      const bridgeLocked = piece.pair.arrived === 2;
+      if (bridgeLocked) {
+        bridges.push({ angle: piece.pair.angle });
+        playTone(1040, 0.16, "triangle", 0.045);
+      }
+      addScore(bridgeLocked ? 375 : 125);
       updateHud();
     }
   }
@@ -606,6 +623,68 @@
     }
   }
 
+  function drawBridges() {
+    for (const bridge of bridges) {
+      const angle = bridge.angle;
+      const startX = centerX + Math.cos(angle) * orbitRadius * 1.36;
+      const startY = centerY + Math.sin(angle) * orbitRadius * 1.36;
+      const endX = centerX + Math.cos(angle + Math.PI) * orbitRadius * 1.5;
+      const endY = centerY + Math.sin(angle + Math.PI) * orbitRadius * 1.5;
+      const dx = endX - startX;
+      const dy = endY - startY;
+      const length = Math.hypot(dx, dy);
+      const alongX = dx / length;
+      const alongY = dy / length;
+      const acrossX = -alongY;
+      const acrossY = alongX;
+
+      ctx.save();
+      ctx.globalAlpha = 0.72;
+      ctx.lineCap = "square";
+      ctx.strokeStyle = "rgba(14, 43, 31, 0.95)";
+      ctx.lineWidth = 12;
+      ctx.beginPath();
+      ctx.moveTo(startX, startY);
+      ctx.lineTo(endX, endY);
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(124, 230, 164, 0.82)";
+      ctx.lineWidth = 6;
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(204, 255, 215, 0.8)";
+      ctx.lineWidth = 2;
+      for (let distance = 12; distance < length - 8; distance += 20) {
+        const x = startX + alongX * distance;
+        const y = startY + alongY * distance;
+        ctx.beginPath();
+        ctx.moveTo(x - acrossX * 5, y - acrossY * 5);
+        ctx.lineTo(x + acrossX * 5, y + acrossY * 5);
+        ctx.stroke();
+      }
+
+      for (const terminal of [
+        { x: startX, y: startY, angle, polarity: "+", color: "#78edb4" },
+        { x: endX, y: endY, angle: angle + Math.PI, polarity: "−", color: "#a99af4" },
+      ]) {
+        ctx.save();
+        ctx.translate(terminal.x, terminal.y);
+        ctx.rotate(terminal.angle);
+        ctx.fillStyle = terminal.color;
+        ctx.strokeStyle = "#eaffef";
+        ctx.lineWidth = 1;
+        ctx.fillRect(-7, -6, 14, 12);
+        ctx.strokeRect(-7, -6, 14, 12);
+        ctx.fillStyle = "#102219";
+        ctx.font = "700 9px 'DM Mono', monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(terminal.polarity, 0, 0);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+  }
+
   function drawSeparations() {
     for (const piece of separations) {
       const progress = Math.min(piece.progress, 1);
@@ -873,13 +952,14 @@
     drawOrbit(time);
     drawCollectorRings(time);
     drawCore(time);
+    drawBridges();
     objects.forEach((item) => drawObject(item, time));
     drawSeparations();
     drawPlayer(time);
     ctx.restore();
 
     if (state === "ready") {
-      drawOverlay("Sort mixed ore.", ["Catch a mixed chunk to split its + and − pieces.", "Each piece flies to its matching outer ring.", "Steer with ← → or A / D; dodge shards."], "CLICK OR PRESS SPACE", time);
+      drawOverlay("Sort mixed ore.", ["Catch ore to split it into + and − blocks.", "Opposite blocks lock into a stable bridge.", "Steer with ← → or A / D; dodge shards."], "CLICK OR PRESS SPACE", time);
     } else if (state === "paused") {
       drawOverlay("Paused.", ["Your orbit is on hold."], "PRESS P TO RESUME", time);
     } else if (state === "gameover") {

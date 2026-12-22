@@ -26,7 +26,7 @@
         <div>
           <p class="eyebrow">SORT THE SPIN</p>
           <h1 id="game-title">Separate the ore. <span>Feed the rings.</span></h1>
-          <p class="subtitle">Catch mixed ore to split its + and − pieces into the matching outer rings. Steer with ← → / A / D; dodge shards.</p>
+          <p class="subtitle">Catch mixed ore to send + and − blocks to matching outer rings, where they lock together into stable bridges. Steer with ← → / A / D; dodge shards.</p>
         </div>
         <div class="score-card" aria-live="polite">
           <div class="score-item">
@@ -45,13 +45,13 @@
         <div class="canvas-wrap">
           <canvas
             id="game"
-            aria-label="Jade Centrifuge sorting arena. Catch mixed ore to send its positive and negative pieces to their matching outer collector rings. Steer with the arrow or A and D keys, spin the central drums with Q and E or drag them, and avoid red shards."
+            aria-label="Jade Centrifuge sorting arena. Catch mixed ore to send positive and negative blocks to matching collector rings, where they lock together into stable bridges. Steer with the arrow or A and D keys, spin the central drums with Q and E or drag them, and avoid red shards."
           >
             Your browser does not support HTML canvas.
           </canvas>
           <div class="arena-hud">
             <span id="lives" class="lives" aria-hidden="true">◆ ◆ ◆</span>
-            <span class="level">SORTED <span id="sort-count" aria-live="polite">00000</span></span>
+            <span class="level">SORTED <span id="sort-count" aria-live="polite">00000</span> · BRIDGES <span id="bridge-count" aria-live="polite">00000</span></span>
             <button id="pause-button" class="pause-button" type="button" aria-label="Pause game" title="Pause (P)">Ⅱ</button>
           </div>
         </div>
