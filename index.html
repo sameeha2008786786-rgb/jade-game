@@ -26,7 +26,7 @@
         <div>
           <p class="eyebrow">SORT THE SPIN</p>
           <h1 id="game-title">Separate the ore. <span>Feed the rings.</span></h1>
-          <p class="subtitle">Catch mixed ore to split it into + and − blocks. Complete a bridge for +500 points; collect jade for +100. Steer with ← → / A / D; dodge shards.</p>
+          <p class="subtitle">Survive for 60 seconds. Catch mixed ore to split it into + and − blocks; collect jade for +100. Three hits end the run. Steer with ← → / A / D.</p>
         </div>
         <div class="score-card" aria-live="polite">
           <div class="score-item">
@@ -45,14 +45,17 @@
         <div class="canvas-wrap">
           <canvas
             id="game"
-            aria-label="Jade Centrifuge sorting arena. Catch mixed ore to send positive and negative blocks to matching collector rings, where they lock together into stable bridges. Steer with the arrow or A and D keys, spin the central drums with Q and E or drag them, and avoid red shards."
+            aria-label="Jade Centrifuge survival arena. Survive for 60 seconds to win; three hits from red shards or swinging stones end the run. Catch mixed ore to send positive and negative blocks to matching collector rings, where they lock together into stable bridges. Steer with the arrow or A and D keys, spin the central drums with Q and E or drag them."
           >
             Your browser does not support HTML canvas.
           </canvas>
           <div class="arena-hud">
-            <span id="lives" class="lives" aria-hidden="true">◆ ◆ ◆</span>
+            <span id="lives" class="lives" aria-label="3 lives remaining">◆ ◆ ◆</span>
             <span class="level">LEVEL <span id="level-number">1</span> · SORTED <span id="sort-count" aria-live="polite">00000</span> · BRIDGES <span id="bridge-count" aria-live="polite">00000</span></span>
-            <button id="pause-button" class="pause-button" type="button" aria-label="Pause game" title="Pause (P)">Ⅱ</button>
+            <div class="hud-actions">
+              <span class="timer" aria-label="Time remaining"><span class="timer-label">TIME</span> <span id="timer" aria-live="off">01:00</span></span>
+              <button id="pause-button" class="pause-button" type="button" aria-label="Pause game" title="Pause (P)">Ⅱ</button>
+            </div>
           </div>
         </div>
         <aside class="game-instructions" aria-label="Gameplay instructions">

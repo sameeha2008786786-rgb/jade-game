@@ -6,6 +6,7 @@
   const scoreElement = document.getElementById("score");
   const bestElement = document.getElementById("best");
   const livesElement = document.getElementById("lives");
+  const timerElement = document.getElementById("timer");
   const sortCountElement = document.getElementById("sort-count");
   const levelNumberElement = document.getElementById("level-number");
   const pauseButton = document.getElementById("pause-button");
@@ -13,6 +14,7 @@
   const rightButton = document.getElementById("right-button");
 
   const TAU = Math.PI * 2;
+  const GAME_DURATION = 60;
   const keys = new Set();
   const pointerDirections = new Set();
   const stars = Array.from({ length: 95 }, () => ({
@@ -141,6 +143,8 @@
     scoreElement.textContent = formatScore(currentScore());
     bestElement.textContent = formatScore(best);
     livesElement.textContent = `${"◆ ".repeat(lives).trim()}${lives ? "" : "—"}`;
+    livesElement.setAttribute("aria-label", `${lives} ${lives === 1 ? "life" : "lives"} remaining`);
+    timerElement.textContent = formatTime(Math.max(0, GAME_DURATION - elapsed));
     levelNumberElement.textContent = String(currentLevel());
     sortCountElement.textContent = formatScore(sortedPositive + sortedNegative);
     document.getElementById("bridge-count").textContent = formatScore(bridges.length);
@@ -152,6 +156,17 @@
 
   function currentLevel() {
     return elapsed >= 24 ? 2 : 1;
+  }
+
+  function formatTime(seconds) {
+    const remaining = Math.ceil(seconds);
+    return `${String(Math.floor(remaining / 60)).padStart(2, "0")}:${String(remaining % 60).padStart(2, "0")}`;
+  }
+
+  function finishGame(result) {
+    state = result;
+    pauseButton.disabled = true;
+    updateHud();
   }
 
   function isLevelOne() {
@@ -206,6 +221,11 @@
 
   function update(dt) {
     elapsed += dt;
+    if (elapsed >= GAME_DURATION) {
+      elapsed = GAME_DURATION;
+      finishGame("won");
+      return;
+    }
     invulnerable = Math.max(0, invulnerable - dt);
     shake = Math.max(0, shake - dt * 18);
     interactionPulse = Math.max(0, interactionPulse - dt * 2.8);
@@ -273,8 +293,7 @@
             updateHud();
             playTone(120, 0.2, "sawtooth", 0.035);
             if (lives <= 0) {
-              state = "gameover";
-              pauseButton.disabled = true;
+              finishGame("lost");
             }
           }
           continue;
@@ -333,8 +352,7 @@
         updateHud();
         playTone(120, 0.2, "sawtooth", 0.035);
         if (lives <= 0) {
-          state = "gameover";
-          pauseButton.disabled = true;
+          finishGame("lost");
         }
         break;
       }
@@ -1153,16 +1171,22 @@
     const y = centerY - panelHeight / 2;
 
     ctx.fillStyle = "rgba(13, 30, 20, 0.94)";
-    ctx.strokeStyle = "rgba(142, 222, 165, 0.25)";
+    ctx.strokeStyle = state === "lost" ? "rgba(255, 140, 124, 0.38)" : "rgba(142, 222, 165, 0.25)";
     ctx.lineWidth = 1;
     roundRect(x, y, panelWidth, panelHeight, 10);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = "#78e9a1";
+    const accent = state === "won" ? "#8fffb2" : state === "lost" ? "#ff8c7c" : "#78e9a1";
+    ctx.fillStyle = accent;
     ctx.font = "500 8px 'DM Mono', monospace";
     ctx.textAlign = "center";
-    ctx.fillText(state === "ready" ? "LEVEL 1 · INTRODUCTION" : state === "paused" ? "TAKE A BREATH" : state === "gameover" ? "THE SPIN HAS SETTLED" : "THE RING IS WAITING", centerX, y + 34);
+    const heading = state === "ready" ? "60-SECOND SURVIVAL RUN"
+      : state === "paused" ? "TAKE A BREATH"
+        : state === "won" ? "ORBIT COMPLETE · 60 SECONDS"
+          : state === "lost" ? "RUN ENDED · LIVES DEPLETED"
+            : "THE RING IS WAITING";
+    ctx.fillText(heading, centerX, y + 34);
 
     ctx.fillStyle = "#ecf8ef";
     ctx.font = `700 ${Math.min(25, width * 0.055)}px Manrope, sans-serif`;
@@ -1212,11 +1236,13 @@
     ctx.restore();
 
     if (state === "ready") {
-      drawOverlay("First orbit.", ["Guide your pilot around the two-node centrifuge.", "Catch ore to send + / − blocks to matching rings.", "Level 1 is shard-free. Steer with ← → or A / D."], "CLICK OR PRESS SPACE", time);
+      drawOverlay("First orbit.", ["Survive for 60 seconds; three hits end the run.", "Catch ore to send + / − blocks to matching rings.", "Steer with ← → or A / D; avoid shards and swinging stones."], "CLICK OR PRESS SPACE", time);
     } else if (state === "paused") {
       drawOverlay("Paused.", ["Your orbit is on hold."], "PRESS P TO RESUME", time);
-    } else if (state === "gameover") {
-      drawOverlay("One more spin?", [`Sorted ${formatScore(sortedPositive + sortedNegative)} pieces`, `Score ${formatScore(currentScore())}   ·   Best ${formatScore(best)}`], "CLICK OR PRESS SPACE", time);
+    } else if (state === "won") {
+      drawOverlay("Orbit stabilized!", ["You survived the full 60 seconds.", `Score ${formatScore(currentScore())}   ·   Best ${formatScore(best)}`], "PLAY AGAIN", time);
+    } else if (state === "lost") {
+      drawOverlay("Pilot lost.", ["Your three lives are gone.", `Score ${formatScore(currentScore())}   ·   Best ${formatScore(best)}`], "TRY AGAIN", time);
     }
     if (state === "playing" && currentLevel() === 2 && elapsed < 28) drawLevelNotice();
   }
@@ -1226,7 +1252,7 @@
     const dt = lastTime ? Math.min((timestamp - lastTime) / 1000, 0.04) : 0;
     lastTime = timestamp;
     if (state === "playing") update(dt);
-    else if (state === "gameover") {
+    else if (state === "won" || state === "lost") {
       updateSeparations(dt);
       updateConnectionEffects(dt);
       shake = Math.max(0, shake - dt * 18);
@@ -1283,7 +1309,7 @@
     dragPointerAngle = Math.atan2(point.y - centerY, point.x - drumX);
     canvas.setPointerCapture(event.pointerId);
     canvas.classList.add("is-dragging");
-    if (state === "ready" || state === "gameover") startGame();
+    if (state === "ready" || state === "lost" || state === "won") startGame();
   });
   canvas.addEventListener("pointermove", (event) => {
     if (!draggingDrum || event.pointerId !== dragPointerId) return;
@@ -1326,7 +1352,7 @@
   }
 
   function activate() {
-    if (state === "ready" || state === "gameover") startGame();
+    if (state === "ready" || state === "lost" || state === "won") startGame();
     else if (state === "paused") togglePause();
   }
 
@@ -1338,10 +1364,10 @@
     activate();
   });
   leftButton.addEventListener("click", () => {
-    if (state === "ready" || state === "gameover") startGame();
+    if (state === "ready" || state === "lost" || state === "won") startGame();
   });
   rightButton.addEventListener("click", () => {
-    if (state === "ready" || state === "gameover") startGame();
+    if (state === "ready" || state === "lost" || state === "won") startGame();
   });
   bindHoldButton(leftButton, "left");
   bindHoldButton(rightButton, "right");
