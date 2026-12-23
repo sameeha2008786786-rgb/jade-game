@@ -173,6 +173,18 @@ canvas.is-dragging { cursor: grabbing; }
 .pause-button:disabled { visibility: hidden; }
 .level-button { width: 22px; height: 24px; font-size: 17px; line-height: 1; }
 .restart-button { font-size: 18px; line-height: 1; }
+.mute-button { font-size: 14px; line-height: 1; }
+.mute-button.muted { color: #78867e; text-decoration: line-through; }
+.score-card.score-bump { animation: score-bump 180ms ease-out; }
+.lives.life-lost { animation: life-lost 260ms ease-out; color: #ff9a8c; }
+
+@keyframes score-bump {
+  50% { border-color: rgba(164, 243, 198, 0.58); box-shadow: 0 0 18px rgba(84, 214, 137, 0.12); }
+}
+
+@keyframes life-lost {
+  50% { transform: scale(1.18); text-shadow: 0 0 14px rgba(255, 120, 104, 0.65); }
+}
 
 .controls {
   justify-content: space-between;
@@ -232,6 +244,7 @@ button:focus-visible { outline: 2px solid #a4f3c6; outline-offset: 3px; }
   .hud-button { width: 25px; height: 25px; }
   .level-button { width: 18px; height: 22px; }
   .restart-button { font-size: 16px; }
+  .mute-button { font-size: 12px; }
   .control-hint { font-size: 0; gap: 4px; }
   .control-hint kbd { font-size: 9px; }
   .control-hint span { font-size: 10px; }
@@ -242,12 +255,11 @@ button:focus-visible { outline: 2px solid #a4f3c6; outline-offset: 3px; }
 
 @media (max-width: 390px) {
   .topbar-note { font-size: 0; }
-  .intro { align-items: flex-start; flex-direction: column; justify-content: center; gap: 11px; padding: 16px 2px; }
-  .score-card { position: absolute; right: 14px; margin-top: 0; }
-  .intro { position: relative; }
-  .score-card { top: 13px; }
-  h1 { font-size: 28px; }
-  .subtitle { margin-top: 4px; }
+  .intro { min-height: 150px; align-items: flex-end; flex-direction: row; justify-content: space-between; gap: 12px; padding: 16px 2px; }
+  .intro > div:first-child { min-width: 0; flex: 1; }
+  .score-card { position: static; flex: 0 0 118px; padding: 9px 10px; }
+  h1 { font-size: 24px; }
+  .subtitle { max-width: 220px; margin-top: 5px; font-size: 10px; }
   .control-hint { gap: 3px; }
   .control-hint span { display: none; }
 }

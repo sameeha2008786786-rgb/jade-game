@@ -11,6 +11,7 @@
   const levelNumberElement = document.getElementById("level-number");
   const pauseButton = document.getElementById("pause-button");
   const restartButton = document.getElementById("restart-button");
+  const muteButton = document.getElementById("mute-button");
   const previousLevelButton = document.getElementById("previous-level-button");
   const nextLevelButton = document.getElementById("next-level-button");
   const leftButton = document.getElementById("left-button");
@@ -64,6 +65,12 @@
   let lastTime = 0;
   let hudTimer = 0;
   let soundContext;
+  let muted = loadMuted();
+
+  muteButton.classList.toggle("muted", muted);
+  muteButton.textContent = muted ? "×" : "♪";
+  muteButton.setAttribute("aria-label", muted ? "Unmute sound" : "Mute sound");
+  muteButton.title = muted ? "Unmute sound" : "Mute sound";
 
   bestElement.textContent = formatScore(best);
 
@@ -73,6 +80,23 @@
     } catch (error) {
       console.warn("Could not read the saved best score.", error);
       return 0;
+    }
+  }
+
+  function loadMuted() {
+    try {
+      return localStorage.getItem("jade-centrifuge-muted") === "true";
+    } catch (error) {
+      console.warn("Could not read the sound preference.", error);
+      return false;
+    }
+  }
+
+  function saveMuted(value) {
+    try {
+      localStorage.setItem("jade-centrifuge-muted", String(value));
+    } catch (error) {
+      console.warn("Could not save the sound preference.", error);
     }
   }
 
@@ -188,6 +212,18 @@
     score += amount;
     recordBest();
     updateHud();
+    const scoreCard = scoreElement.closest(".score-card");
+    scoreCard.classList.remove("score-bump");
+    void scoreCard.offsetWidth;
+    scoreCard.classList.add("score-bump");
+    setTimeout(() => scoreCard.classList.remove("score-bump"), 190);
+  }
+
+  function pulseLifeLoss() {
+    livesElement.classList.remove("life-lost");
+    void livesElement.offsetWidth;
+    livesElement.classList.add("life-lost");
+    setTimeout(() => livesElement.classList.remove("life-lost"), 280);
   }
 
   function recordBest() {
@@ -299,6 +335,7 @@
           } else if (invulnerable <= 0) {
             interactionPulse = 1;
             lives -= 1;
+            pulseLifeLoss();
             invulnerable = 1.35;
             shake = 7;
             updateHud();
@@ -357,6 +394,7 @@
           weight.brokenTimer = 3.2;
         }
         lives -= 1;
+        pulseLifeLoss();
         invulnerable = 1.35;
         shake = 7;
         interactionPulse = 1;
@@ -430,6 +468,7 @@
   }
 
   function playTone(frequency, duration, type, volume) {
+    if (muted) return;
     try {
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
       if (!AudioContextClass) return;
@@ -1385,10 +1424,23 @@
 
   pauseButton.addEventListener("click", togglePause);
   restartButton.addEventListener("click", startGame);
+  muteButton.addEventListener("click", () => {
+    muted = !muted;
+    saveMuted(muted);
+    muteButton.classList.toggle("muted", muted);
+    muteButton.textContent = muted ? "×" : "♪";
+    muteButton.setAttribute("aria-label", muted ? "Unmute sound" : "Mute sound");
+    muteButton.title = muted ? "Unmute sound" : "Mute sound";
+    if (!muted) playTone(660, 0.08, "sine", 0.035);
+  });
   previousLevelButton.addEventListener("click", () => selectLevel(1));
   nextLevelButton.addEventListener("click", () => selectLevel(2));
   window.addEventListener("keydown", (event) => {
-    if (["ArrowLeft", "ArrowRight", " ", "q", "Q", "e", "E"].includes(event.key)) event.preventDefault();
+    if (["ArrowLeft", "ArrowRight", " ", "a", "A", "d", "D", "q", "Q", "e", "E"].includes(event.key)) event.preventDefault();
+    if ((event.key === "m" || event.key === "M") && !event.repeat) {
+      muteButton.click();
+      return;
+    }
     if ((event.key === "r" || event.key === "R") && !event.repeat) {
       startGame();
       return;

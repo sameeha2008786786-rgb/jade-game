@@ -45,6 +45,8 @@
         <div class="canvas-wrap">
           <canvas
             id="game"
+            role="application"
+            tabindex="0"
             aria-label="Jade Centrifuge survival arena. Survive for 60 seconds to win; three hits from red shards or swinging stones end the run. Catch mixed ore to send positive and negative blocks to matching collector rings, where they lock together into stable bridges. Steer with the arrow or A and D keys, spin the central drums with Q and E or drag them."
           >
             Your browser does not support HTML canvas.
@@ -59,6 +61,7 @@
             <div class="hud-actions">
               <span class="timer" aria-label="Time remaining"><span class="timer-label">TIME</span> <span id="timer" aria-live="off">01:00</span></span>
               <button id="restart-button" class="hud-button restart-button" type="button" aria-label="Restart game" title="Restart (R)">↻</button>
+              <button id="mute-button" class="hud-button mute-button" type="button" aria-label="Mute sound" title="Mute sound">♪</button>
               <button id="pause-button" class="hud-button pause-button" type="button" aria-label="Pause game" title="Pause (P)">Ⅱ</button>
             </div>
           </div>
