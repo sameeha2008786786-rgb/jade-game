@@ -147,6 +147,10 @@
     return elapsed >= 24 ? 2 : 1;
   }
 
+  function isLevelOne() {
+    return currentLevel() === 1;
+  }
+
   function addScore(amount) {
     score += amount;
     recordBest();
@@ -163,7 +167,7 @@
   function spawnObject() {
     const level = Math.min(elapsed / 24, 1.6);
     const roll = Math.random();
-    const type = currentLevel() === 1
+    const type = isLevelOne()
       ? roll < 0.6 ? "ore" : "jade"
       : roll < 0.28 ? "ore" : roll < 0.48 ? "jade" : "shard";
     const isCollectible = type !== "shard";
@@ -209,6 +213,10 @@
     const playerY = centerY + Math.sin(angle) * orbitRadius;
     for (let i = objects.length - 1; i >= 0; i--) {
       const item = objects[i];
+      if (isLevelOne() && item.type === "shard") {
+        objects.splice(i, 1);
+        continue;
+      }
       item.radius += item.speed * speedMultiplier * dt;
       item.angle += item.spin * dt;
       item.rotation += dt * (item.type === "jade" ? 1.6 : item.type === "ore" ? 0.7 : 1);
