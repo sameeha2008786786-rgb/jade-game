@@ -148,22 +148,31 @@ canvas.is-dragging { cursor: grabbing; }
 
 .lives { flex: 0 0 auto; color: #87edb1; font-size: 13px; letter-spacing: 0.22em; text-shadow: 0 0 12px rgba(87, 232, 148, 0.35); }
 .level { min-width: 0; color: #c9ffdd; font: 500 10px "DM Mono", Consolas, monospace; letter-spacing: 0.14em; text-shadow: 0 0 12px rgba(87, 232, 148, 0.35); white-space: nowrap; }
+.level-navigation { display: flex; min-width: 0; align-items: center; gap: 5px; pointer-events: auto; }
 .hud-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; pointer-events: none; }
 .timer { color: #c9ffdd; font: 500 11px "DM Mono", Consolas, monospace; font-variant-numeric: tabular-nums; text-shadow: 0 0 12px rgba(87, 232, 148, 0.35); white-space: nowrap; }
 .timer-label { color: #8ca497; font-size: 8px; letter-spacing: 0.1em; }
-.pause-button {
+.hud-button {
+  display: grid;
   width: 30px;
   height: 30px;
+  flex: 0 0 auto;
+  place-items: center;
   border: 1px solid rgba(180, 218, 192, 0.2);
   border-radius: 6px;
   background: rgba(10, 25, 18, 0.68);
   color: #b6c8bc;
   cursor: pointer;
-  font-size: 14px;
   pointer-events: auto;
 }
-.pause-button:hover { border-color: rgba(164, 243, 198, 0.55); color: var(--mint); }
+.hud-button:hover:not(:disabled) { border-color: rgba(164, 243, 198, 0.55); color: var(--mint); }
+.hud-button:disabled { cursor: default; opacity: 0.38; }
+.pause-button {
+  font-size: 14px;
+}
 .pause-button:disabled { visibility: hidden; }
+.level-button { width: 22px; height: 24px; font-size: 17px; line-height: 1; }
+.restart-button { font-size: 18px; line-height: 1; }
 
 .controls {
   justify-content: space-between;
@@ -216,10 +225,13 @@ button:focus-visible { outline: 2px solid #a4f3c6; outline-offset: 3px; }
   .arena-hud { inset: 9px 10px auto; gap: 5px; }
   .lives { font-size: 10px; letter-spacing: 0.12em; }
   .level { font-size: 7px; letter-spacing: 0.035em; }
-  .hud-actions { gap: 5px; }
+  .level-navigation { gap: 2px; }
+  .hud-actions { gap: 4px; }
   .timer { font-size: 9px; }
   .timer-label { font-size: 7px; }
-  .pause-button { width: 25px; height: 25px; }
+  .hud-button { width: 25px; height: 25px; }
+  .level-button { width: 18px; height: 22px; }
+  .restart-button { font-size: 16px; }
   .control-hint { font-size: 0; gap: 4px; }
   .control-hint kbd { font-size: 9px; }
   .control-hint span { font-size: 10px; }

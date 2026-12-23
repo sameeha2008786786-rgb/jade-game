@@ -10,6 +10,9 @@
   const sortCountElement = document.getElementById("sort-count");
   const levelNumberElement = document.getElementById("level-number");
   const pauseButton = document.getElementById("pause-button");
+  const restartButton = document.getElementById("restart-button");
+  const previousLevelButton = document.getElementById("previous-level-button");
+  const nextLevelButton = document.getElementById("next-level-button");
   const leftButton = document.getElementById("left-button");
   const rightButton = document.getElementById("right-button");
 
@@ -33,6 +36,7 @@
   let dpr = 1;
   let state = "ready";
   let elapsed = 0;
+  let selectedLevel = null;
   let score = 0;
   let sortedPositive = 0;
   let sortedNegative = 0;
@@ -146,6 +150,8 @@
     livesElement.setAttribute("aria-label", `${lives} ${lives === 1 ? "life" : "lives"} remaining`);
     timerElement.textContent = formatTime(Math.max(0, GAME_DURATION - elapsed));
     levelNumberElement.textContent = String(currentLevel());
+    previousLevelButton.disabled = currentLevel() === 1;
+    nextLevelButton.disabled = currentLevel() === 2;
     sortCountElement.textContent = formatScore(sortedPositive + sortedNegative);
     document.getElementById("bridge-count").textContent = formatScore(bridges.length);
   }
@@ -155,7 +161,12 @@
   }
 
   function currentLevel() {
-    return elapsed >= 24 ? 2 : 1;
+    return selectedLevel || (elapsed >= 24 ? 2 : 1);
+  }
+
+  function selectLevel(level) {
+    selectedLevel = level;
+    updateHud();
   }
 
   function formatTime(seconds) {
@@ -1373,8 +1384,15 @@
   bindHoldButton(rightButton, "right");
 
   pauseButton.addEventListener("click", togglePause);
+  restartButton.addEventListener("click", startGame);
+  previousLevelButton.addEventListener("click", () => selectLevel(1));
+  nextLevelButton.addEventListener("click", () => selectLevel(2));
   window.addEventListener("keydown", (event) => {
     if (["ArrowLeft", "ArrowRight", " ", "q", "Q", "e", "E"].includes(event.key)) event.preventDefault();
+    if ((event.key === "r" || event.key === "R") && !event.repeat) {
+      startGame();
+      return;
+    }
     if (event.key === " " && !event.repeat) {
       activate();
       return;

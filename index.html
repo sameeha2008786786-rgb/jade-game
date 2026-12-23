@@ -51,10 +51,15 @@
           </canvas>
           <div class="arena-hud">
             <span id="lives" class="lives" aria-label="3 lives remaining">◆ ◆ ◆</span>
-            <span class="level">LEVEL <span id="level-number">1</span> · SORTED <span id="sort-count" aria-live="polite">00000</span> · BRIDGES <span id="bridge-count" aria-live="polite">00000</span></span>
+            <span class="level-navigation">
+              <button id="previous-level-button" class="hud-button level-button" type="button" aria-label="Move to level 1" title="Previous level">‹</button>
+              <span class="level">LEVEL <span id="level-number">1</span> · SORTED <span id="sort-count" aria-live="polite">00000</span> · BRIDGES <span id="bridge-count" aria-live="polite">00000</span></span>
+              <button id="next-level-button" class="hud-button level-button" type="button" aria-label="Move to level 2" title="Next level">›</button>
+            </span>
             <div class="hud-actions">
               <span class="timer" aria-label="Time remaining"><span class="timer-label">TIME</span> <span id="timer" aria-live="off">01:00</span></span>
-              <button id="pause-button" class="pause-button" type="button" aria-label="Pause game" title="Pause (P)">Ⅱ</button>
+              <button id="restart-button" class="hud-button restart-button" type="button" aria-label="Restart game" title="Restart (R)">↻</button>
+              <button id="pause-button" class="hud-button pause-button" type="button" aria-label="Pause game" title="Pause (P)">Ⅱ</button>
             </div>
           </div>
         </div>
