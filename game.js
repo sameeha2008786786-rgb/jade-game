@@ -49,6 +49,7 @@
   let invulnerable = 0;
   let shake = 0;
   let objects = [];
+  let counterweights = [];
   let separations = [];
   let bridges = [];
   let connectionEffects = [];
@@ -108,6 +109,10 @@
     invulnerable = 0;
     shake = 0;
     objects = [];
+    counterweights = [
+      { side: -1, phase: 0.2, speed: 1.05, cracks: 1, brokenTimer: 0 },
+      { side: 1, phase: Math.PI + 0.65, speed: 0.82, cracks: 1, brokenTimer: 0 },
+    ];
     separations = [];
     bridges = [];
     connectionEffects = [];
@@ -211,6 +216,7 @@
     const speedMultiplier = currentLevel() === 2 ? 1.4 : 1;
     const playerX = centerX + Math.cos(angle) * orbitRadius;
     const playerY = centerY + Math.sin(angle) * orbitRadius;
+    if (currentLevel() === 2) updateCounterweights(dt, playerX, playerY);
     for (let i = objects.length - 1; i >= 0; i--) {
       const item = objects[i];
       if (isLevelOne() && item.type === "shard") {
@@ -259,6 +265,45 @@
     if (hudTimer > 0.2) {
       updateHud();
       hudTimer = 0;
+    }
+  }
+
+  function counterweightPosition(weight) {
+    const swing = 0.82 + Math.sin(elapsed * weight.speed + weight.phase) * 0.72;
+    const length = orbitRadius * 1.12;
+    return {
+      x: centerX + weight.side * orbitRadius * 1.05 - weight.side * Math.sin(swing) * length,
+      y: centerY - orbitRadius * 1.05 + Math.cos(swing) * length,
+    };
+  }
+
+  function updateCounterweights(dt, playerX, playerY) {
+    for (const weight of counterweights) {
+      if (weight.brokenTimer > 0) {
+        weight.brokenTimer = Math.max(0, weight.brokenTimer - dt);
+        if (weight.brokenTimer === 0) weight.cracks = 1;
+        continue;
+      }
+
+      const position = counterweightPosition(weight);
+      const collisionRadius = 15 * Math.min(width, height) / 300 + 11;
+      if (invulnerable <= 0 && Math.hypot(position.x - playerX, position.y - playerY) < collisionRadius) {
+        weight.cracks++;
+        if (weight.cracks >= 3) {
+          weight.brokenTimer = 3.2;
+        }
+        lives -= 1;
+        invulnerable = 1.35;
+        shake = 7;
+        interactionPulse = 1;
+        updateHud();
+        playTone(120, 0.2, "sawtooth", 0.035);
+        if (lives <= 0) {
+          state = "gameover";
+          pauseButton.disabled = true;
+        }
+        break;
+      }
     }
   }
 
@@ -582,6 +627,87 @@
     ctx.font = `400 ${Math.max(6, radius * 0.2)}px 'DM Mono', monospace`;
     ctx.fillText(`D${density} g/cc`, 0, radius + Math.max(16, radius * 0.72));
     ctx.restore();
+  }
+
+  function drawCounterweights(time) {
+    const scale = Math.min(width, height) / 300;
+    for (const weight of counterweights) {
+      if (weight.brokenTimer > 0) continue;
+
+      const position = counterweightPosition(weight);
+      const anchorX = centerX + weight.side * orbitRadius * 1.05;
+      const anchorY = centerY - orbitRadius * 1.05;
+      const stoneSize = 15 * scale;
+      const sway = Math.sin(time * 4 + weight.phase) * 0.04;
+
+      ctx.save();
+      ctx.strokeStyle = "rgba(179, 197, 179, 0.55)";
+      ctx.lineWidth = Math.max(1.5, 2 * scale);
+      ctx.beginPath();
+      ctx.moveTo(anchorX, anchorY);
+      ctx.lineTo(position.x, position.y);
+      ctx.stroke();
+      ctx.fillStyle = "#718174";
+      ctx.beginPath();
+      ctx.arc(anchorX, anchorY, 5 * scale, 0, TAU);
+      ctx.fill();
+
+      ctx.translate(position.x, position.y);
+      ctx.rotate(sway);
+      ctx.shadowColor = "rgba(177, 201, 168, 0.55)";
+      ctx.shadowBlur = 10 * scale;
+      ctx.beginPath();
+      ctx.moveTo(-stoneSize * 0.78, -stoneSize * 0.48);
+      ctx.lineTo(-stoneSize * 0.35, -stoneSize);
+      ctx.lineTo(stoneSize * 0.46, -stoneSize * 0.82);
+      ctx.lineTo(stoneSize * 0.86, -stoneSize * 0.22);
+      ctx.lineTo(stoneSize * 0.68, stoneSize * 0.68);
+      ctx.lineTo(stoneSize * 0.12, stoneSize);
+      ctx.lineTo(-stoneSize * 0.72, stoneSize * 0.61);
+      ctx.lineTo(-stoneSize, -stoneSize * 0.12);
+      ctx.closePath();
+      ctx.fillStyle = "#647266";
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "#a9b5a4";
+      ctx.lineWidth = Math.max(1, scale);
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(31, 43, 35, 0.95)";
+      ctx.lineWidth = Math.max(1.2, 1.5 * scale);
+      ctx.beginPath();
+      ctx.moveTo(-stoneSize * 0.26, -stoneSize * 0.8);
+      ctx.lineTo(-stoneSize * 0.08, -stoneSize * 0.18);
+      ctx.lineTo(-stoneSize * 0.42, stoneSize * 0.08);
+      ctx.lineTo(-stoneSize * 0.18, stoneSize * 0.72);
+      if (weight.cracks > 1) {
+        ctx.moveTo(stoneSize * 0.52, -stoneSize * 0.55);
+        ctx.lineTo(stoneSize * 0.18, -stoneSize * 0.16);
+        ctx.lineTo(stoneSize * 0.48, stoneSize * 0.12);
+        ctx.lineTo(stoneSize * 0.3, stoneSize * 0.62);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawLevelNotice() {
+    const noticeWidth = Math.min(310, width - 32);
+    const noticeX = centerX - noticeWidth / 2;
+    const noticeY = 48;
+    ctx.fillStyle = "rgba(10, 23, 16, 0.88)";
+    ctx.strokeStyle = "rgba(179, 197, 179, 0.36)";
+    ctx.lineWidth = 1;
+    roundRect(noticeX, noticeY, noticeWidth, 38, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#d5e4d7";
+    ctx.font = "500 9px 'DM Mono', monospace";
+    ctx.fillText("COUNTERWEIGHT CHAMBER", centerX, noticeY + 15);
+    ctx.fillStyle = "#9eafa0";
+    ctx.font = "9px Manrope, sans-serif";
+    ctx.fillText("Cracked stones sweep across your orbit", centerX, noticeY + 29);
   }
 
   function drawOrbit(time) {
@@ -1043,6 +1169,7 @@
     drawOrbit(time);
     drawCollectorRings(time);
     drawCore(time);
+    if (currentLevel() === 2) drawCounterweights(time);
     drawBridges();
     drawConnectionEffects();
     objects.forEach((item) => drawObject(item, time));
@@ -1057,6 +1184,7 @@
     } else if (state === "gameover") {
       drawOverlay("One more spin?", [`Sorted ${formatScore(sortedPositive + sortedNegative)} pieces`, `Score ${formatScore(currentScore())}   ·   Best ${formatScore(best)}`], "CLICK OR PRESS SPACE", time);
     }
+    if (state === "playing" && currentLevel() === 2 && elapsed < 28) drawLevelNotice();
   }
 
   function frame(timestamp) {
