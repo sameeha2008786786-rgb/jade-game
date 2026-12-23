@@ -46,6 +46,7 @@
   let suppressCanvasClick = false;
   let interactionPulse = 0;
   let spawnTimer = 0;
+  let obstacleTimer = 2.2;
   let invulnerable = 0;
   let shake = 0;
   let objects = [];
@@ -106,12 +107,13 @@
     drumRotationB = 0;
     interactionPulse = 0;
     spawnTimer = 0.5;
+    obstacleTimer = 2.2;
     invulnerable = 0;
     shake = 0;
     objects = [];
     counterweights = [
-      { side: -1, phase: 0.2, speed: 1.05, cracks: 1, brokenTimer: 0 },
-      { side: 1, phase: Math.PI + 0.65, speed: 0.82, cracks: 1, brokenTimer: 0 },
+      { side: -1, phase: 0.2, angle: 0.7, angularVelocity: 0.35, cracks: 1, brokenTimer: 0 },
+      { side: 1, phase: Math.PI + 0.65, angle: 0.95, angularVelocity: -0.25, cracks: 1, brokenTimer: 0 },
     ];
     separations = [];
     bridges = [];
@@ -174,16 +176,29 @@
     const roll = Math.random();
     const type = isLevelOne()
       ? roll < 0.6 ? "ore" : "jade"
-      : roll < 0.28 ? "ore" : roll < 0.48 ? "jade" : "shard";
-    const isCollectible = type !== "shard";
+      : roll < 0.58 ? "ore" : "jade";
     const direction = Math.random() < 0.5 ? -1 : 1;
     objects.push({
       type,
       angle: Math.random() * TAU,
       radius: orbitRadius * (0.08 + Math.random() * 0.12),
-      speed: orbitRadius * (isCollectible ? (currentLevel() === 1 ? 0.24 : 0.31) : 0.25 + level * 0.035),
+      speed: orbitRadius * (currentLevel() === 1 ? 0.24 : 0.31),
       spin: direction * (0.18 + Math.random() * 0.6 + level * 0.12),
       size: type === "ore" ? 13 : type === "jade" ? 8 : 10 + Math.random() * 4,
+      rotation: Math.random() * TAU,
+      wobble: Math.random() * TAU,
+    });
+  }
+
+  function spawnObstacle() {
+    const level = Math.min(elapsed / 24, 1.6);
+    objects.push({
+      type: "shard",
+      angle: Math.random() * TAU,
+      radius: orbitRadius * (0.08 + Math.random() * 0.12),
+      speed: orbitRadius * (0.25 + level * 0.035),
+      spin: (Math.random() < 0.5 ? -1 : 1) * (0.3 + Math.random() * 0.55 + level * 0.12),
+      size: 10 + Math.random() * 4,
       rotation: Math.random() * TAU,
       wobble: Math.random() * TAU,
     });
@@ -211,6 +226,14 @@
       spawnObject();
       const interval = currentLevel() === 1 ? 1.15 : Math.max(0.34, 0.92 - elapsed * 0.006);
       spawnTimer = interval * (0.72 + Math.random() * 0.55) * (currentLevel() === 2 ? 0.72 : 1);
+    }
+
+    if (currentLevel() === 2) {
+      obstacleTimer -= dt;
+      if (obstacleTimer <= 0) {
+        spawnObstacle();
+        obstacleTimer = Math.max(2.6, 4.2 - (elapsed - 24) * 0.025) * (0.8 + Math.random() * 0.4);
+      }
     }
 
     const speedMultiplier = currentLevel() === 2 ? 1.4 : 1;
@@ -269,16 +292,27 @@
   }
 
   function counterweightPosition(weight) {
-    const swing = 0.82 + Math.sin(elapsed * weight.speed + weight.phase) * 0.72;
     const length = orbitRadius * 1.12;
     return {
-      x: centerX + weight.side * orbitRadius * 1.05 - weight.side * Math.sin(swing) * length,
-      y: centerY - orbitRadius * 1.05 + Math.cos(swing) * length,
+      x: centerX + weight.side * orbitRadius * 1.05 - weight.side * Math.sin(weight.angle) * length,
+      y: centerY - orbitRadius * 1.05 + Math.cos(weight.angle) * length,
     };
   }
 
   function updateCounterweights(dt, playerX, playerY) {
     for (const weight of counterweights) {
+      const steeringDirection = (keys.has("ArrowRight") || keys.has("d") || keys.has("D") ? 1 : 0)
+        - (keys.has("ArrowLeft") || keys.has("a") || keys.has("A") ? 1 : 0)
+        + (pointerDirections.has("right") ? 1 : 0)
+        - (pointerDirections.has("left") ? 1 : 0);
+      const motorForce = Math.sin(elapsed * 1.7 + weight.phase) * 0.85;
+      const acceleration = -Math.sin(weight.angle) * 2.1
+        - weight.angularVelocity * 0.18
+        + motorForce
+        + steeringDirection * 0.55;
+      weight.angularVelocity += acceleration * dt;
+      weight.angle += weight.angularVelocity * dt;
+
       if (weight.brokenTimer > 0) {
         weight.brokenTimer = Math.max(0, weight.brokenTimer - dt);
         if (weight.brokenTimer === 0) weight.cracks = 1;
@@ -638,7 +672,7 @@
       const anchorX = centerX + weight.side * orbitRadius * 1.05;
       const anchorY = centerY - orbitRadius * 1.05;
       const stoneSize = 15 * scale;
-      const sway = Math.sin(time * 4 + weight.phase) * 0.04;
+      const sway = weight.angle * 0.07;
 
       ctx.save();
       ctx.strokeStyle = "rgba(179, 197, 179, 0.55)";
